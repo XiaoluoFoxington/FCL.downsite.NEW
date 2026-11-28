@@ -1,0 +1,17 @@
+[
+  {
+    "arch": "arm64-v8a",
+    "url": "https://github.com/techflyers/Prism-File-Explorer/releases/download/v2.6/app-arm64-v8a-release.apk",
+    "size": 64217681
+  },
+  {
+    "arch": "armeabi-v7a",
+    "url": "https://github.com/techflyers/Prism-File-Explorer/releases/download/v2.6/app-armeabi-v7a-release.apk",
+    "size": 62542659
+  },
+  {
+    "arch": "x86_64",
+    "url": "https://github.com/techflyers/Prism-File-Explorer/releases/download/v2.6/app-x86_64-release.apk",
+    "size": 66148242
+  }
+]

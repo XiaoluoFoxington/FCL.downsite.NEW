@@ -135,5 +135,12 @@
     "icon": "/data/software/19/icon.svg",
     "tagIds": [7, 6, 14],
     "detailUrl": "/data/software/19/detail.json"
+  },
+  {
+    "id": 20,
+    "name": "Prism File Explorer +",
+    "icon": "/data/software/20/icon.avif",
+    "tagIds": [7, 6, 15],
+    "detailUrl": "/data/software/20/detail.json"
   }
 ]
