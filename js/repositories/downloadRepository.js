@@ -53,18 +53,8 @@ export async function loadDownloadNodes({
   sourceName,
   signal,
 }) {
-  // cxsjmc 的旧协议没有可请求的目录 URL，而是由 GitHub 最新 Release 拼出直链。
-  if (!url) {
-    if (apiVersion === 'cxsjmc') {
-      const release = await getJSON('https://api.github.com/repos/FCL-Team/FoldCraftLauncher/releases/latest', { signal });
-      const payload = (release.assets || []).map((asset) => ({
-        name: asset.name,
-        url: `https://fcl.cxsjmc.cn/FCL/${asset.name}`,
-      }));
-      return adaptDownloadData(payload, apiVersion, { source: sourceName });
-    }
-    return [];
-  }
+  // 本站配置未提供可请求的目录 URL 时无法继续，返回空列表交由上层处理。
+  if (!url) return [];
 
   // 镜像数据不做页面级长期复用：用户重新选择线路时应能获取最新目录。
   const payload = await getJSON(url, { signal, timeoutMs: 20000 });

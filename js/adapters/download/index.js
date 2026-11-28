@@ -1,4 +1,4 @@
-import { adaptCxsjmc } from './cxsjmc.js';
+import { adaptCxmcV3 } from './cxmcv3.js';
 import { adaptFengyuan } from './fengyuan.js';
 import { adaptFrostlynx } from './frostlynx.js';
 import { adaptLemwood } from './lemwood.js';
@@ -19,7 +19,7 @@ const ADAPTERS = new Map([
   ['Lemwood', adaptLemwood],
   ['LemwoodLatest', (payload, context) => adaptLemwood(payload, context, { latestOnly: true })],
   ['fengyuan', adaptFengyuan],
-  ['cxsjmc', adaptCxsjmc],
+  ['cxmcv3', adaptCxmcV3],
   ['Linkong', adaptLinkong],
 ]);
 
