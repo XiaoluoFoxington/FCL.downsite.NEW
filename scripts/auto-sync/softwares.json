@@ -95,5 +95,15 @@
     "fallbackArch": null,
     "includePrerelease": false,
     "guardMinutes": 10
+  },
+  {
+    "softwareId": 21,
+    "githubRepo": "BaiXiaoTao520/Zevi",
+    "assetFilter": "\\.apk$",
+    "mode": "name",
+    "archNames": [],
+    "fallbackArch": null,
+    "includePrerelease": false,
+    "guardMinutes": 10
   }
 ]

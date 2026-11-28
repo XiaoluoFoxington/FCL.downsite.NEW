@@ -142,5 +142,12 @@
     "icon": "/data/software/20/icon.avif",
     "tagIds": [7, 6, 15],
     "detailUrl": "/data/software/20/detail.json"
+  },
+  {
+    "id": 21,
+    "name": "Zevi",
+    "icon": "/data/software/21/icon.avif",
+    "tagIds": [7, 6],
+    "detailUrl": "/data/software/21/detail.json"
   }
 ]
