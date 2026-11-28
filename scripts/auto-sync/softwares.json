@@ -105,5 +105,15 @@
     "fallbackArch": null,
     "includePrerelease": false,
     "guardMinutes": 10
+  },
+  {
+    "softwareId": 22,
+    "githubRepo": "Moriafly/SaltPlayerSource",
+    "assetFilter": "\\.apk$",
+    "mode": "arch",
+    "archNames": ["arm64-v8a", "armeabi-v7a"],
+    "fallbackArch": null,
+    "includePrerelease": false,
+    "guardMinutes": 10
   }
 ]

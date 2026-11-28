@@ -149,5 +149,12 @@
     "icon": "/data/software/21/icon.avif",
     "tagIds": [7, 6],
     "detailUrl": "/data/software/21/detail.json"
+  },
+  {
+    "id": 22,
+    "name": "Salt Player",
+    "icon": "/data/software/22/icon.avif",
+    "tagIds": [7, 6, 16],
+    "detailUrl": "/data/software/22/detail.json"
   }
 ]
