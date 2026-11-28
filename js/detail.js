@@ -11,6 +11,11 @@ import { t } from './common/i18n.js';
 // 页面入口只收集 DOM 与 URL 参数；具体加载、校验和渲染分别交给 controller/view。
 document.addEventListener('DOMContentLoaded', () => {
   const elements = {
+    name: document.getElementById('detail-name'),
+    icon: document.getElementById('detail-icon'),
+    tags: document.getElementById('detail-tags'),
+    messageLink: document.getElementById('detail-message-link'),
+    nav: document.querySelector('.detail-nav'),
     body: document.getElementById('basic-info-body'),
     isAutoSelect: document.getElementById('is-auto-select'),
     mirrorInfoBody: document.getElementById('mirror-info-body'),
