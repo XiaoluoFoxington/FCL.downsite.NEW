@@ -28,9 +28,7 @@ export function createRhController(container, softwareId) {
         throw new Error(t('rh.invalidReleaseData'));
       }
 
-      // release 查询参数决定渲染总览页还是单版本页。
-      const releaseQuery = new URLSearchParams(window.location.search).get('release');
-      await renderReleases(container, basic, releases, releaseQuery);
+      await renderReleases(container, basic, releases);
     } catch (error) {
       logError(error, t('logger.context.versionHistory'));
       // 将 GitHub API 的状态码错误转为可读消息
