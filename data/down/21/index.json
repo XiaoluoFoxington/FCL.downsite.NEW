@@ -1,8 +1,13 @@
 [
   {
+    "name": "v12.5.4",
+    "nextUrl": "/data/down/21/auto/2026/11/28/v12.5.4.json",
+    "tag": "v12.5.4",
+    "default": true
+  },
+  {
     "name": "Zevi 12.5.0",
     "nextUrl": "/data/down/21/auto/2026/11/28/v12.5.0.json",
-    "tag": "v12.5.0",
-    "default": true
+    "tag": "v12.5.0"
   }
 ]
