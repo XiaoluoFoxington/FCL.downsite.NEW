@@ -575,6 +575,8 @@ const ruRU = {
     assetName: 'Имя ресурса',
     download: 'Скачать',
     jumpTo: 'Перейти к версии {name}',
+    releaseNotFound: 'Версия не найдена',
+    backToOverview: 'Вернуться к обзору версий',
     content: 'Содержимое',
     renderingBody: 'Рендеринг содержимого…',
     noBody: 'Нет примечаний к выпуску',

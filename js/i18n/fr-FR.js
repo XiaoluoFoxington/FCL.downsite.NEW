@@ -575,6 +575,8 @@ const frFR = {
     assetName: 'Nom de la ressource',
     download: 'Télécharger',
     jumpTo: 'Aller à la version {name}',
+    releaseNotFound: 'Version introuvable',
+    backToOverview: 'Retour à la vue d\'ensemble des versions',
     content: 'Contenu',
     renderingBody: 'Rendu du corps…',
     noBody: 'Aucune note de version',

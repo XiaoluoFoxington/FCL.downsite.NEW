@@ -576,6 +576,8 @@ const esES = {
     assetName: 'Nombre del recurso',
     download: 'Descargar',
     jumpTo: 'Ir a la versión {name}',
+    releaseNotFound: 'No se encontró la versión',
+    backToOverview: 'Volver al resumen de versiones',
     content: 'Contenido',
     renderingBody: 'Renderizando contenido…',
     noBody: 'Sin notas de la versión',

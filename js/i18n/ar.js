@@ -574,6 +574,8 @@ const ar = {
     assetName: 'اسم الملف',
     download: 'تنزيل',
     jumpTo: 'الانتقال إلى الإصدار {name}',
+    releaseNotFound: 'لم يتم العثور على الإصدار',
+    backToOverview: 'العودة إلى نظرة عامة على الإصدارات',
     content: 'المحتوى',
     renderingBody: 'جارٍ عرض النص...',
     noBody: 'لا توجد ملاحظات إصدار',

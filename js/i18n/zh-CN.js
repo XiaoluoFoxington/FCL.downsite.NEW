@@ -588,6 +588,8 @@ const zhCN = {
     assetName: '资源名称',
     download: '下载',
     jumpTo: '跳转到版本 {name}',
+    releaseNotFound: '未找到指定的版本',
+    backToOverview: '返回版本总览',
     content: '内容',
     renderingBody: '正在渲染正文……',
     noBody: '无发布说明',

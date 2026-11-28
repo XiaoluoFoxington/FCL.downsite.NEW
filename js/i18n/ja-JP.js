@@ -575,6 +575,8 @@ const jaJP = {
     assetName: 'リソース名',
     download: 'ダウンロード',
     jumpTo: 'バージョン {name} へ移動',
+    releaseNotFound: '指定されたバージョンが見つかりません',
+    backToOverview: 'バージョン一覧に戻る',
     content: '内容',
     renderingBody: '本文をレンダリング中……',
     noBody: 'リリースノートはありません',

@@ -575,6 +575,8 @@ const enUS = {
     assetName: 'Asset Name',
     download: 'Download',
     jumpTo: 'Jump to release {name}',
+    releaseNotFound: 'Release not found',
+    backToOverview: 'Back to release overview',
     content: 'Content',
     renderingBody: 'Rendering release body...',
     noBody: 'No release notes',
