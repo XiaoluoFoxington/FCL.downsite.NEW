@@ -1,9 +1,14 @@
 [
   {
+    "name": "2.9",
+    "nextUrl": "/data/down/3/auto/2026/11/30/2.9.json",
+    "tag": "2.9",
+    "default": true
+  },
+  {
     "name": "2.8.2",
     "nextUrl": "/data/down/3/auto/2026/11/6/2.8.2.json",
-    "tag": "2.8.2",
-    "default": true
+    "tag": "2.8.2"
   },
   {
     "name": "2.8.1",
