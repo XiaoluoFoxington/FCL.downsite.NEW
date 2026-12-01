@@ -293,6 +293,29 @@ function Release-InstanceMutex {
 }
 
 # ----------------------------- 配置与状态 -----------------------------
+function Read-JsonUtf8File {
+    # config.json / state.json 都按 UTF-8（含或不含 BOM）读取。
+    # 不能用 Get-Content 默认编码：PS 5.1 对无 BOM 文件按系统 ANSI（中文系统是 GBK）解码，
+    # 手工编辑过的 UTF-8 中文会被读成乱码，甚至吞掉 JSON 结构字符导致整份文件解析失败。
+    param([string]$Path)
+    return ([IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) | ConvertFrom-Json -ErrorAction Stop)
+}
+
+function Repair-MojibakeText {
+    # 「UTF-8 字节被按 GBK 解码」造成的乱码可以无损还原；只在能完整往返时才修复。
+    param([string]$Text)
+    if ([string]::IsNullOrEmpty($Text) -or $Text.Length -lt 2) { return $Text }
+    try {
+        $gbk = [Text.Encoding]::GetEncoding(936)
+        $candidate = [Text.Encoding]::UTF8.GetString($gbk.GetBytes($Text))
+        if ($candidate -eq $Text -or $candidate.Contains([char]0xFFFD)) { return $Text }
+        $roundTrip = $gbk.GetString([Text.Encoding]::UTF8.GetBytes($candidate))
+        if ($roundTrip -ne $Text) { return $Text }
+        return $candidate
+    }
+    catch { return $Text }
+}
+
 function Load-Config {
     if (-not (Test-Path -LiteralPath $script:ConfigPath -PathType Leaf)) {
         $script:Config = New-DefaultConfig
@@ -300,8 +323,15 @@ function Load-Config {
         return
     }
     try {
-        $script:Config = Get-Content -LiteralPath $script:ConfigPath -Raw | ConvertFrom-Json -ErrorAction Stop
-        $defaultsChanged = Merge-ConfigDefaults $script:Config (New-DefaultConfig)
+        $script:Config = Read-JsonUtf8File $script:ConfigPath
+        $defaultsChanged = [bool](Merge-ConfigDefaults $script:Config (New-DefaultConfig))
+        $identityName = [string](Get-ConfigValue $script:Config 'stages.commit.userName' '')
+        $repairedName = Repair-MojibakeText $identityName
+        if ($repairedName -ne $identityName) {
+            Set-ConfigValue $script:Config 'stages.commit.userName' $repairedName
+            $defaultsChanged = $true
+            Write-Log '已自动修复乱码的自定义 commit 用户名'
+        }
         if ($defaultsChanged) { Save-JsonAtomic $script:ConfigPath $script:Config }
     }
     catch {
@@ -329,7 +359,7 @@ function Load-State {
     $script:State.totalRuns = 0
     if (Test-Path -LiteralPath $script:StatePath -PathType Leaf) {
         try {
-            $raw = Get-Content -LiteralPath $script:StatePath -Raw | ConvertFrom-Json -ErrorAction Stop
+            $raw = Read-JsonUtf8File $script:StatePath
             foreach ($property in @('lastRun', 'nextRunAt')) {
                 if ($null -ne $raw.PSObject.Properties[$property]) { $script:State.$property = $raw.$property }
             }
@@ -578,7 +608,8 @@ function Format-ConfigPreview {
         return '已设定'
     }
     if ($Unit) {
-        $num = [int]$raw
+        $num = 0
+        if (-not [int]::TryParse([string]$raw, [ref]$num)) { $num = 0 }
         if ($ZeroText -and $num -eq 0) { return $ZeroText }
         return ([string]$num + $Unit)
     }
@@ -1159,6 +1190,7 @@ function Start-SyncRound {
         Write-Log '开始同步'
     }
     catch {
+        if ($null -ne $script:RunTimer) { $script:RunTimer.Stop() }
         if ($null -ne $power) { try { $power.Dispose() } catch { } }
         $script:Runspace = $null
         $script:RunAsync = $null

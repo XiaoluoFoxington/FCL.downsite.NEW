@@ -195,7 +195,7 @@ function Get-ConnectedSsid {
         $command = Get-Command netsh.exe -ErrorAction Stop
         $text = (& $command.Source wlan show interfaces 2>&1 | Out-String)
         $match = [regex]::Match($text, '(?im)^\s*SSID\s*:\s*(.*?)\s*$')
-        if ($match.Success) { return $match.Groups[1].Value.Trim() }
+        if ($match.Success) { return $match.Groups[1].Value.Trim().Trim('"') }
     }
     catch { }
     return ''
@@ -260,6 +260,24 @@ function Wait-ForWifiConnection {
     return $false
 }
 
+function Remove-StaleAutoSyncWifiProfiles {
+    # 上轮若被关机/断电/杀进程打断，finally 不执行，临时 WiFi 配置会残留。
+    # 每轮开始先扫一遍，把我们命名的残留配置清掉，保证自愈。
+    $netsh = (Get-Command netsh.exe -ErrorAction Stop).Source
+    $profiles = (& $netsh wlan show profiles 2>&1 | Out-String)
+    foreach ($line in ($profiles -split "`r?`n")) {
+        $colon = $line.IndexOf(':')
+        if ($colon -lt 0) { continue }
+        $name = $line.Substring($colon + 1).Trim().Trim('"')
+        if ($name -notlike 'fdn-autosync-*') { continue }
+        try {
+            $null = & $netsh wlan delete profile name=$name 2>&1
+            if ($LASTEXITCODE -eq 0) { Write-RoundLog ('已清理残留的临时 WiFi 配置：' + $name) 'WARN' }
+        }
+        catch { Write-RoundLog ('清理临时 WiFi 配置失败：' + $name) 'WARN' }
+    }
+}
+
 function Start-WifiPreparation {
     param($Config)
     $wifi = Get-ConfigPathValue $Config 'wifi' ([pscustomobject]@{})
@@ -281,8 +299,18 @@ function Start-WifiPreparation {
         $temporaryProfileName = Add-TemporaryWifiProfile $ssid ([string](Get-ConfigPathValue $wifi 'password' ''))
         $prepared.CreatedProfile = $true
         $profileName = [string]$temporaryProfileName
-        $output = & $netsh wlan connect name=$profileName ssid=$ssid 2>&1
-        if ($LASTEXITCODE -eq 0) { $connected = Wait-ForWifiConnection $ssid 25 }
+        try {
+            $output = & $netsh wlan connect name=$profileName ssid=$ssid 2>&1
+            if ($LASTEXITCODE -eq 0) { $connected = Wait-ForWifiConnection $ssid 25 }
+        }
+        catch {
+            # ErrorActionPreference=Stop 下 netsh 的 stderr 也可能抛 terminating error；
+            # 无论如何先把本轮临时配置删掉再抛，防止残留。
+            if ($prepared.CreatedProfile) {
+                $null = & $netsh wlan delete profile name=$profileName 2>&1
+            }
+            throw
+        }
     }
     if (-not $connected) {
         if ($prepared.CreatedProfile) { $null = & $netsh wlan delete profile name=$profileName 2>&1 }
@@ -299,21 +327,31 @@ function Complete-WifiPreparation {
     $wifi = Get-ConfigPathValue $Config 'wifi' ([pscustomobject]@{})
     $netsh = (Get-Command netsh.exe -ErrorAction Stop).Source
     $shouldDisconnect = $Prepared.ConnectedByUs -and [bool](Get-ConfigPathValue $wifi 'disconnectAfter' $false) -and (-not $Failed -or [bool](Get-ConfigPathValue $wifi 'disconnectEvenOnFailure' $true))
+    # 断开与删除必须互相独立：前者失败绝不能跳过后者的清理。
     if ($shouldDisconnect) {
-        if ((Get-ConnectedSsid) -eq $Prepared.Ssid) {
-            $null = & $netsh wlan disconnect 2>&1
-            if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段断开 WiFi 失败' 'WARN' }
+        try {
+            if ((Get-ConnectedSsid) -eq $Prepared.Ssid) {
+                $null = & $netsh wlan disconnect 2>&1
+                if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段断开 WiFi 失败' 'WARN' }
+            }
+            else { Write-RoundLog '结束阶段未断开：当前网络已不是本轮连接的 WiFi' 'WARN' }
         }
-        else { Write-RoundLog '结束阶段未断开：当前网络已不是本轮连接的 WiFi' 'WARN' }
+        catch { Write-RoundLog ('结束阶段断开 WiFi 失败：' + $_.Exception.Message) 'WARN' }
     }
     # 只要是本轮为了连接而新建的 profile，就清掉它；不影响用户原来保存的配置。
     if ($Prepared.CreatedProfile) {
-        $null = & $netsh wlan delete profile name=$Prepared.ProfileName 2>&1
-        if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段删除本轮临时 WiFi 配置失败' 'WARN' }
+        try {
+            $null = & $netsh wlan delete profile name=$Prepared.ProfileName 2>&1
+            if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段删除本轮临时 WiFi 配置失败' 'WARN' }
+        }
+        catch { Write-RoundLog ('结束阶段删除本轮临时 WiFi 配置失败：' + $_.Exception.Message) 'WARN' }
     }
     elseif ($shouldDisconnect -and [bool](Get-ConfigPathValue $wifi 'forgetOnDisconnect' $false)) {
-        $null = & $netsh wlan delete profile name=$Prepared.ProfileName 2>&1
-        if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段删除指定 WiFi 配置失败' 'WARN' }
+        try {
+            $null = & $netsh wlan delete profile name=$Prepared.ProfileName 2>&1
+            if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段删除指定 WiFi 配置失败' 'WARN' }
+        }
+        catch { Write-RoundLog ('结束阶段删除指定 WiFi 配置失败：' + $_.Exception.Message) 'WARN' }
     }
 }
 
@@ -449,10 +487,10 @@ function Invoke-CommitSyncData {
             }
         }
         $subject = '[LOCAL] 新增：内容：数据源：资源id-' + $id + '：' + (($versionList | Sort-Object -Unique) -join '&') + '呜~'
-        $args = New-Object 'System.Collections.Generic.List[string]'
-        Set-CommitIdentityArguments $args $Config
-        $args.Add('commit'); $args.Add('--only'); $args.Add('-m'); $args.Add($subject); $args.Add('--'); $args.Add($path)
-        $null = Invoke-GitRound -Arguments $args.ToArray()
+        $commitArgs = New-Object 'System.Collections.Generic.List[string]'
+        Set-CommitIdentityArguments $commitArgs $Config
+        $commitArgs.Add('commit'); $commitArgs.Add('--only'); $commitArgs.Add('-m'); $commitArgs.Add($subject); $commitArgs.Add('--'); $commitArgs.Add($path)
+        $null = Invoke-GitRound -Arguments $commitArgs.ToArray()
         $committed = $true
         Write-RoundLog ('Commit：已提交资源 id=' + $id)
     }
@@ -522,6 +560,8 @@ function Invoke-AutoSyncRound {
         else { & $mark 'prepare' 'ok' '工作区干净，继续本轮' }
 
         if (-not $skipRest) {
+            try { Remove-StaleAutoSyncWifiProfiles }
+            catch { $result.warnings += ('清理残留 WiFi 配置失败：' + $_.Exception.Message) }
             try { $prepared = Start-WifiPreparation $script:RoundConfig; & $mark 'wifi' 'ok' '联网准备完成' }
             catch {
                 $wifiFailure = $_.Exception.Message

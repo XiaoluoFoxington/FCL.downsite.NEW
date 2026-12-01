@@ -114,7 +114,7 @@ test('真实菜单树：各阶段与结束阶段的层级', { skip: SKIP }, () =
   assert.ok(all.includes('配置/commit阶段/git身份/设定自定义邮箱…'));
   assert.ok(all.includes('配置/push阶段/设定PUSH_TOKEN…'));
 
-  assert.deepEqual(childrenOf(tree, '配置/结束阶段/断开指定WiFi'), ['无论是否成功，断开指定WiFi', '并忘记']);
+  assert.deepEqual(childrenOf(tree, '配置/结束阶段/断开指定WiFi'), ['同步后断开指定WiFi', '失败时也断开', '并忘记']);
   assert.deepEqual(childrenOf(tree, '配置/结束阶段/通知/标准模式设置'), ['成功', '已是最新', '失败', '内部错误']);
   assert.deepEqual(childrenOf(tree, '配置/结束阶段/通知/累积模式设置/内部错误处理'), ['总是弹出', '不弹出']);
 
