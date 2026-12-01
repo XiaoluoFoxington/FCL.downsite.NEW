@@ -195,7 +195,7 @@ function Get-ConnectedSsid {
         $command = Get-Command netsh.exe -ErrorAction Stop
         $text = (& $command.Source wlan show interfaces 2>&1 | Out-String)
         $match = [regex]::Match($text, '(?im)^\s*SSID\s*:\s*(.*?)\s*$')
-        if ($match.Success) { return $match.Groups[1].Value.Trim() }
+        if ($match.Success) { return $match.Groups[1].Value.Trim().Trim('"') }
     }
     catch { }
     return ''
@@ -449,10 +449,10 @@ function Invoke-CommitSyncData {
             }
         }
         $subject = '[LOCAL] 新增：内容：数据源：资源id-' + $id + '：' + (($versionList | Sort-Object -Unique) -join '&') + '呜~'
-        $args = New-Object 'System.Collections.Generic.List[string]'
-        Set-CommitIdentityArguments $args $Config
-        $args.Add('commit'); $args.Add('--only'); $args.Add('-m'); $args.Add($subject); $args.Add('--'); $args.Add($path)
-        $null = Invoke-GitRound -Arguments $args.ToArray()
+        $commitArgs = New-Object 'System.Collections.Generic.List[string]'
+        Set-CommitIdentityArguments $commitArgs $Config
+        $commitArgs.Add('commit'); $commitArgs.Add('--only'); $commitArgs.Add('-m'); $commitArgs.Add($subject); $commitArgs.Add('--'); $commitArgs.Add($path)
+        $null = Invoke-GitRound -Arguments $commitArgs.ToArray()
         $committed = $true
         Write-RoundLog ('Commit：已提交资源 id=' + $id)
     }

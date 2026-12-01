@@ -608,7 +608,8 @@ function Format-ConfigPreview {
         return '已设定'
     }
     if ($Unit) {
-        $num = [int]$raw
+        $num = 0
+        if (-not [int]::TryParse([string]$raw, [ref]$num)) { $num = 0 }
         if ($ZeroText -and $num -eq 0) { return $ZeroText }
         return ([string]$num + $Unit)
     }
@@ -1189,6 +1190,7 @@ function Start-SyncRound {
         Write-Log '开始同步'
     }
     catch {
+        if ($null -ne $script:RunTimer) { $script:RunTimer.Stop() }
         if ($null -ne $power) { try { $power.Dispose() } catch { } }
         $script:Runspace = $null
         $script:RunAsync = $null
