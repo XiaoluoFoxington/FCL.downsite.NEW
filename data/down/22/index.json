@@ -1,8 +1,13 @@
 [
   {
+    "name": "12.8.0-release-2026120301",
+    "nextUrl": "/data/down/22/auto/2026/12/3/12.8.0.json",
+    "tag": "12.8.0",
+    "default": true
+  },
+  {
     "name": "Salt Player 12.6.0",
     "nextUrl": "/data/down/22/auto/2026/11/2/12.6.0.json",
-    "tag": "12.6.0",
-    "default": true
+    "tag": "12.6.0"
   }
 ]
