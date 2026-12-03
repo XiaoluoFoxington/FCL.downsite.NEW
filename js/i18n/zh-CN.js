@@ -282,12 +282,6 @@ const zhCN = {
     5: {
       0: 'Krypton Wrapper 在 0.4.5 版本中更改了应用签名，在安装新版本前需卸载旧版本。',
     },
-    7: {
-      0: '已停止更新，建议转到新项目：Amethyst。',
-    },
-    10: {
-      0: '已停止更新，建议转到新项目：Fold Craft Launcher。',
-    },
     11: {
       0: '从FCL 1.2.7.1版本开始，此工具已集成，基于easytier，可与支持easytier的启动器一起联机。不再推荐额外下载此工具。',
     },
@@ -415,6 +409,19 @@ const zhCN = {
     feedbackHint: '通过 {name} 反馈问题',
     noFeedbackChannel: '暂无反馈渠道',
     feedbackLoadError: '反馈渠道加载失败: {message}',
+
+    // 停止更新面板（data/software/*/detail.json 的 discontinued 键）
+    discontinued: {
+      title: '停止更新',
+      plain: '此资源已停止更新。',
+      withTime: '此资源已于 {time} 停止更新。',
+      withSuccessor: '此资源已停止更新，可转到新项目：{name}。',
+      withBoth: '此资源已于 {time} 停止更新，可转到新项目：{name}。',
+      viewInSite: '在站内查看新项目',
+      viewGithub: '新项目 GitHub',
+      viewWebsite: '新项目官网',
+      viewNotice: '查看原始公告',
+    },
   },
 
   // 下载页

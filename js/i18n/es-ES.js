@@ -270,12 +270,6 @@ const esES = {
     5: {
       0: 'Krypton Wrapper cambió la firma de la aplicación en la versión 0.4.5. Debes desinstalar la versión anterior antes de instalar la nueva.',
     },
-    7: {
-      0: 'Descontinuado. Se recomienda cambiar al nuevo proyecto: Amethyst.',
-    },
-    10: {
-      0: 'Descontinuado. Se recomienda cambiar al nuevo proyecto: Fold Craft Launcher.',
-    },
     11: {
       0: 'Desde FCL 1.2.7.1, esta herramienta está integrada. Se basa en EasyTier y se puede usar con lanzadores compatibles con EasyTier para el multijugador. Ya no se recomienda descargar esta herramienta por separado.',
     },
@@ -403,6 +397,19 @@ const esES = {
     feedbackHint: 'Informa de problemas a través de {name}',
     noFeedbackChannel: 'No hay canales de comentarios disponibles',
     feedbackLoadError: 'Error al cargar los canales de comentarios: {message}',
+
+    // Panel de descontinuación (clave discontinued de data/software/*/detail.json)
+    discontinued: {
+      title: 'Descontinuado',
+      plain: 'Este recurso ya no se mantiene.',
+      withTime: 'Este recurso fue descontinuado el {time}.',
+      withSuccessor: 'Este recurso está descontinuado. Considera cambiar al nuevo proyecto: {name}.',
+      withBoth: 'Este recurso fue descontinuado el {time}. Considera cambiar al nuevo proyecto: {name}.',
+      viewInSite: 'Ver el nuevo proyecto en este sitio',
+      viewGithub: 'GitHub del nuevo proyecto',
+      viewWebsite: 'Sitio web del nuevo proyecto',
+      viewNotice: 'Ver el anuncio original',
+    },
   },
 
   // Página de descarga

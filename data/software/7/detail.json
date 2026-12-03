@@ -24,15 +24,15 @@
       "key": "/api/releases?owner=PojavLauncherTeam&repo=PojavLauncher&versions=20"
     }
   ],
-  "message": [
-    {
-      "type": "danger",
-      "text": "已停止更新，建议转到新项目：Amethyst。"
-    }
-  ],
   "OSRequest": [
     {
       "osName": "Android"
     }
-  ]
+  ],
+  "discontinued": {
+    "successor": {
+      "id": 4,
+      "name": "Amethyst"
+    }
+  }
 }

@@ -1,10 +1,6 @@
 {
   "info": [
     {
-      "name": "状态",
-      "text": "停止更新，仓库已存档。"
-    },
-    {
       "name": "Github",
       "href": "https://github.com/PojavLauncherTeam/FFmpegPlugin"
     }
@@ -36,5 +32,6 @@
     {
       "osName": "Android"
     }
-  ]
+  ],
+  "discontinued": {}
 }

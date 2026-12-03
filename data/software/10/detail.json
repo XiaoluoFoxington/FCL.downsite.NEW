@@ -24,15 +24,15 @@
       "key": "/api/releases?owner=HMCL-dev&repo=HMCL-PE&versions=20"
     }
   ],
-  "message": [
-    {
-      "type": "danger",
-      "text": "已停止更新，建议转到新项目：Fold Craft Launcher。"
-    }
-  ],
   "OSRequest": [
     {
       "osName": "Android"
     }
-  ]
+  ],
+  "discontinued": {
+    "successor": {
+      "id": 0,
+      "name": "Fold Craft Launcher"
+    }
+  }
 }
