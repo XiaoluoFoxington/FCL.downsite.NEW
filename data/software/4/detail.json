@@ -1,6 +1,10 @@
 {
   "info": [
     {
+      "name": "官方网站",
+      "href": "https://angelauramc.dev/"
+    },
+    {
       "name": "Github",
       "href": "https://github.com/AngelAuraMC/Amethyst-Android"
     }
