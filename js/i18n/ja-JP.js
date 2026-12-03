@@ -269,12 +269,6 @@ const jaJP = {
     5: {
       0: 'Krypton Wrapper はバージョン 0.4.5 でアプリの署名が変更されました。新しいバージョンをインストールする前に、古いバージョンをアンインストールする必要があります。',
     },
-    7: {
-      0: '更新は停止されました。新しいプロジェクト Amethyst への移行を推奨します。',
-    },
-    10: {
-      0: '更新は停止されました。新しいプロジェクト Fold Craft Launcher への移行を推奨します。',
-    },
     11: {
       0: 'FCL 1.2.7.1 以降、このツールは統合されています。EasyTierをベースにしており、EasyTierに対応したランチャーと一緒にマルチプレイできます。このツールを別途ダウンロードすることは推奨されなくなりました。',
     },
@@ -402,6 +396,19 @@ const jaJP = {
     feedbackHint: '{name} 経由で問題をフィードバック',
     noFeedbackChannel: 'フィードバックチャンネルはありません',
     feedbackLoadError: 'フィードバックチャンネルの読み込みに失敗しました: {message}',
+
+    // 更新終了パネル（data/software/*/detail.json の discontinued キー）
+    discontinued: {
+      title: '更新終了',
+      plain: 'このリソースは更新を終了しました。',
+      withTime: 'このリソースは {time} に更新を終了しました。',
+      withSuccessor: 'このリソースは更新を終了しました。新しいプロジェクト {name} への移行をご検討ください。',
+      withBoth: 'このリソースは {time} に更新を終了しました。新しいプロジェクト {name} への移行をご検討ください。',
+      viewInSite: 'サイト内で新しいプロジェクトを見る',
+      viewGithub: '新しいプロジェクトの GitHub',
+      viewWebsite: '新しいプロジェクトの公式サイト',
+      viewNotice: '元のお知らせを見る',
+    },
   },
 
   // ダウンロードページ

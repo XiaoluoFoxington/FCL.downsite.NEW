@@ -1,5 +1,5 @@
 import { getFeedbackChannels } from '../repositories/siteRepository.js';
-import { renderStatus, renderMessages, renderTableStatus, setErrorTitle, setSoftwareHeader } from './commonView.js';
+import { renderStatus, renderMessages, renderDiscontinued, renderTableStatus, setErrorTitle, setSoftwareHeader } from './commonView.js';
 import { isSafeNavigationUrl, joinUrl } from '../security/content.js';
 import { createExternalLink, createGrid, createMaterialIcon } from './uiComponents.js';
 import { createIconElement } from './iconView.js';
@@ -153,6 +153,7 @@ export function renderDetail(elements, id, basic, detail, tags, mirrors) {
     text: tOr(`detailMessage.${id}.${index}`, msg.text),
   }));
   renderMessages(elements.messageWrapper, elements.messageContainer, messages);
+  renderDiscontinued(elements.messageWrapper, elements.messageContainer, id, detail.discontinued);
   renderMirrorInfo(elements.mirrorInfoBody, detail.download, mirrors);
 
   // 隐藏条目进入详情页时必带 showHidden=1，跳转子页面要一并保留，否则子页面会判定为找不到软件。

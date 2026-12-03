@@ -269,12 +269,6 @@ const frFR = {
     5: {
       0: "Krypton Wrapper a modifié la signature de l'application dans la version 0.4.5. Vous devez désinstaller l'ancienne version avant d'installer la nouvelle.",
     },
-    7: {
-      0: 'Mise à jour abandonnée. Nous vous recommandons de passer au nouveau projet : Amethyst.',
-    },
-    10: {
-      0: 'Mise à jour abandonnée. Nous vous recommandons de passer au nouveau projet : Fold Craft Launcher.',
-    },
     11: {
       0: "Depuis FCL 1.2.7.1, cet outil est intégré. Basé sur EasyTier, il permet de jouer en multijoueur avec les launchers compatibles. Le téléchargement séparé de cet outil n'est plus recommandé.",
     },
@@ -402,6 +396,19 @@ const frFR = {
     feedbackHint: 'Signaler un problème via {name}',
     noFeedbackChannel: 'Aucun canal de retour disponible',
     feedbackLoadError: 'Échec du chargement des canaux de retour : {message}',
+
+    // Panneau d'abandon (clé « discontinued » de data/software/*/detail.json)
+    discontinued: {
+      title: 'Abandonné',
+      plain: 'Cette ressource n\'est plus maintenue.',
+      withTime: 'Cette ressource a été abandonnée le {time}.',
+      withSuccessor: 'Cette ressource est abandonnée. Pensez à passer au nouveau projet : {name}.',
+      withBoth: 'Cette ressource a été abandonnée le {time}. Pensez à passer au nouveau projet : {name}.',
+      viewInSite: 'Voir le nouveau projet sur ce site',
+      viewGithub: 'GitHub du nouveau projet',
+      viewWebsite: 'Site du nouveau projet',
+      viewNotice: "Voir l'annonce d'origine",
+    },
   },
 
   // Page de téléchargement

@@ -121,6 +121,74 @@ export function renderMessages(wrapper, container, messages) {
 }
 
 /**
+ * 渲染「停止更新」面板。数据来自 detail.json 顶层的 discontinued 键（独立于 message）：
+ * { time?: string, notice?: string, successor?: { id?, name?, github?, website? } }
+ * 文案按已提供的键组合选择翻译；按钮按已有字段逐个渲染，插入消息面板最前。
+ * @param {HTMLElement} wrapper 外层容器（消息面板外套）
+ * @param {HTMLElement} container 消息列表容器
+ * @param {number} id 当前软件 ID（站内跳转后代项目用）
+ * @param {object|undefined} item discontinued 数据
+ */
+export function renderDiscontinued(wrapper, container, id, item) {
+  if (!wrapper || !container || !item || typeof item !== 'object') return;
+
+  wrapper.hidden = false;
+  const successor = item.successor && typeof item.successor === 'object' ? item.successor : null;
+  const time = typeof item.time === 'string' && item.time ? item.time : '';
+  const name = successor && typeof successor.name === 'string' ? successor.name : '';
+  const textKey = time && name ? 'withBoth' : time ? 'withTime' : name ? 'withSuccessor' : 'plain';
+  const text = t(`detail.discontinued.${textKey}`, { time, name });
+
+  const { element, body } = createPanelItem(t('detail.discontinued.title'), { isOpen: true, icon: 'report', iconClass: 'mdui-icon' });
+  element.classList.add('xf-message', 'xf-message-danger');
+  body.appendChild(document.createTextNode(text));
+
+  // 按钮区：按已有字段逐个生成，站内跳转保留 showHidden 参数，外链经安全校验。
+  const buttons = [];
+  if (successor) {
+    if (Number.isInteger(successor.id) && successor.id >= 0) {
+      buttons.push({ href: withShowHidden(`/html/detail.html?id=${successor.id}`), label: t('detail.discontinued.viewInSite'), external: false });
+    }
+    if (typeof successor.github === 'string' && isSafeNavigationUrl(successor.github)) {
+      buttons.push({ href: successor.github, label: t('detail.discontinued.viewGithub'), external: true });
+    }
+    if (typeof successor.website === 'string' && isSafeNavigationUrl(successor.website)) {
+      buttons.push({ href: successor.website, label: t('detail.discontinued.viewWebsite'), external: true });
+    }
+  }
+  if (typeof item.notice === 'string' && isSafeNavigationUrl(item.notice)) {
+    buttons.push({ href: item.notice, label: t('detail.discontinued.viewNotice'), external: true });
+  }
+
+  if (buttons.length) {
+    const grid = document.createElement('div');
+    grid.className = 'mdui-row';
+    buttons.forEach(({ href, label, external }) => {
+      const col = document.createElement('div');
+      col.className = 'mdui-col-xs-12 mdui-col-sm-4';
+      const link = external
+        ? createExternalLink(href, label, { className: 'mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple' })
+        : (() => {
+            const a = document.createElement('a');
+            a.href = href;
+            a.textContent = label;
+            a.className = 'mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple';
+            return a;
+          })();
+      col.appendChild(link);
+      grid.appendChild(col);
+    });
+    body.appendChild(grid);
+  }
+
+  const panel = createPanel();
+  panel.appendChild(element);
+  // 停更提示优先级高于普通消息，插入消息面板最前。
+  container.insertBefore(panel, container.firstChild);
+  window.mdui?.mutation();
+}
+
+/**
  * 渲染表格状态行。
  * 专为 <tbody> 设计：tbody 只能包含 <tr>，不能直接插入通用 div 状态组件。
  * @param {HTMLTableSectionElement} body 要插入状态行的 tbody 元素
