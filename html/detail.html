@@ -46,15 +46,26 @@
     </div>
   </div>
 
-  <!-- 默认打开方式提示条：用户点「不再显示」后写入偏好，可在行为设置页重新开启。 -->
-  <div id="openMethodHint" class="xf-openmethod-hint mdui-typo" hidden>
-    <span data-i18n="detail.openMethodHint">想直接打开下载页？网站行为设置页中可设置默认打开方式！</span>
-    <a id="openMethodHintGo" class="mdui-btn mdui-btn-dense mdui-ripple" href="/html/behavior.html" data-i18n="detail.openMethodHintGo">转到行为设置页</a>
-    <button id="openMethodHintDismiss" type="button" class="mdui-btn mdui-btn-dense mdui-ripple" data-i18n="detail.openMethodHintDismiss">不再显示</button>
-  </div>
-
   <div>
     <div class="mdui-panel" mdui-panel>
+      <!-- 默认打开方式提示面板：用户点「不再显示」后写入偏好，可在行为设置页重新开启。 -->
+      <div class="mdui-panel-item mdui-panel-item-open" id="openMethodHint" hidden>
+        <div class="mdui-panel-item-header mdui-ripple">
+          <div data-i18n="detail.openMethodHintTitle">提示</div>
+          <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+        </div>
+        <div class="mdui-panel-item-body mdui-typo">
+          <p data-i18n="detail.openMethodHint">想直接打开下载页？网站行为设置页中可设置默认打开方式！</p>
+          <div class="mdui-row">
+            <div class="mdui-col-xs-12 mdui-col-sm-6">
+              <a id="openMethodHintGo" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple" href="/html/behavior.html"><i class="mdui-icon material-icons" aria-hidden="true">settings</i> <span data-i18n="detail.openMethodHintGo">转到行为设置页</span></a>
+            </div>
+            <div class="mdui-col-xs-12 mdui-col-sm-6">
+              <button id="openMethodHintDismiss" type="button" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">close</i> <span data-i18n="detail.openMethodHintDismiss">不再显示</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="mdui-panel-item mdui-panel-item-open">
         <div class="mdui-panel-item-header mdui-ripple">
           <div data-i18n="detail.operations">操作</div>

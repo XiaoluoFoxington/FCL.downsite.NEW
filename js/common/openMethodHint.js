@@ -1,7 +1,7 @@
 import { readPreference, writePreference } from '../domain/preferences.js';
 
 /**
- * 详情页顶部的默认打开方式提示条。
+ * 详情页顶部的默认打开方式提示面板（与页面其他 mdui-panel-item 风格一致）。
  * 「不再显示」写入偏好后不再出现；行为设置页的对应开关可将其重置（关闭即恢复显示）。
  * 偏好键与 data/setting.json 中「不再显示详情页打开方式提示」的 storageKey 保持一致。
  */
@@ -18,8 +18,10 @@ export function initOpenMethodHint(container = document.getElementById('openMeth
   if (dismissed) return;
 
   container.hidden = false;
+  window.mdui?.mutation();
   container.querySelector('#openMethodHintDismiss')?.addEventListener('click', () => {
     writePreference(OPEN_METHOD_HINT_DISMISSED_KEY, 'true');
     container.remove();
+    window.mdui?.mutation();
   });
 }

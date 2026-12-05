@@ -379,6 +379,7 @@ const esES = {
   // Página de detalles
   detail: {
     title: 'Detalles del recurso',
+    openMethodHintTitle: 'Aviso',
     openMethodHint: '¿Quieres abrir directamente la página de descarga? Puedes configurar el método de apertura predeterminado en la página de ajustes de comportamiento.',
     openMethodHintGo: 'Ir a ajustes de comportamiento',
     openMethodHintDismiss: 'No mostrar de nuevo',

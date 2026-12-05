@@ -378,6 +378,7 @@ const frFR = {
   // Page de détails
   detail: {
     title: 'Détails de la ressource',
+    openMethodHintTitle: 'Astuce',
     openMethodHint: "Vous voulez ouvrir directement la page de téléchargement ? Vous pouvez définir la méthode d'ouverture par défaut dans la page des paramètres de comportement !",
     openMethodHintGo: 'Aller aux paramètres de comportement',
     openMethodHintDismiss: 'Ne plus afficher',

@@ -378,6 +378,7 @@ const jaJP = {
   // 詳細ページ
   detail: {
     title: 'リソース詳細',
+    openMethodHintTitle: 'ヒント',
     openMethodHint: 'ダウンロードページを直接開きたい？「動作設定」ページで既定の開き方を設定できます！',
     openMethodHintGo: '動作設定へ移動',
     openMethodHintDismiss: '今後表示しない',

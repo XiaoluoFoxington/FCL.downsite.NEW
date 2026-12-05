@@ -378,6 +378,7 @@ const enUS = {
   // Detail page
   detail: {
     title: 'Resource Details',
+    openMethodHintTitle: 'Tip',
     openMethodHint: 'Want to open the download page directly? You can set the default open method on the Behavior Settings page!',
     openMethodHintGo: 'Go to Behavior Settings',
     openMethodHintDismiss: "Don't show again",

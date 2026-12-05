@@ -391,6 +391,7 @@ const zhCN = {
   // 详情页
   detail: {
     title: '资源详情',
+    openMethodHintTitle: '提示',
     openMethodHint: '想直接打开下载页？网站行为设置页中可设置默认打开方式！',
     openMethodHintGo: '转到行为设置页',
     openMethodHintDismiss: '不再显示',

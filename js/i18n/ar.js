@@ -377,6 +377,7 @@ const ar = {
   // صفحة التفاصيل
   detail: {
     title: 'تفاصيل المورد',
+    openMethodHintTitle: 'تلميح',
     openMethodHint: 'هل تريد فتح صفحة التحميل مباشرة؟ يمكنك ضبط طريقة الفتح الافتراضية في صفحة إعدادات السلوك!',
     openMethodHintGo: 'الانتقال إلى إعدادات السلوك',
     openMethodHintDismiss: 'عدم الإظهار مرة أخرى',
