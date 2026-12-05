@@ -365,12 +365,22 @@ const frFR = {
       id: 'ID',
       tags: 'Étiquettes',
       bookmark: 'Favori',
+      pages: 'Accès',
+    },
+    pages: {
+      detail: 'Page de détails',
+      download: 'Page de téléchargement',
+      doc: 'Page de documentation',
+      history: 'Historique des versions',
     },
   },
 
   // Page de détails
   detail: {
     title: 'Détails de la ressource',
+    openMethodHint: "Vous voulez ouvrir directement la page de téléchargement ? Vous pouvez définir la méthode d'ouverture par défaut dans la page des paramètres de comportement !",
+    openMethodHintGo: 'Aller aux paramètres de comportement',
+    openMethodHintDismiss: 'Ne plus afficher',
     pageTitle: 'Détails de la ressource - Site de téléchargement FCL',
     description: "Consultez les informations détaillées des ressources du site de téléchargement FCL, y compris les numéros de version, les versions Android prises en charge, la configuration des miroirs de téléchargement, etc.",
     operations: 'Opérations',
@@ -511,6 +521,7 @@ const frFR = {
       '图标尺寸（px）': 'Taille des icônes (px)',
       '资源列表页默认打开方式': "Méthode d'ouverture par défaut de la liste des ressources",
       '书签默认打开方式': "Méthode d'ouverture par défaut des favoris",
+      '不再显示详情页打开方式提示': "Ne plus afficher l'astuce de méthode d'ouverture de la page de détails",
     },
     option: {
       '字节数格式化前缀': {

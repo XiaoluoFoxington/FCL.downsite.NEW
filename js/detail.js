@@ -1,6 +1,7 @@
 import { createDetailController } from './controllers/detailController.js';
 import { getSoftwareId } from './views/commonView.js';
 import { renderDetailError } from './views/detailView.js';
+import { initOpenMethodHint } from './common/openMethodHint.js';
 import { t } from './common/i18n.js';
 
 /**
@@ -10,6 +11,7 @@ import { t } from './common/i18n.js';
  */
 // 页面入口只收集 DOM 与 URL 参数；具体加载、校验和渲染分别交给 controller/view。
 document.addEventListener('DOMContentLoaded', () => {
+  initOpenMethodHint();
   const elements = {
     body: document.getElementById('basic-info-body'),
     isAutoSelect: document.getElementById('is-auto-select'),

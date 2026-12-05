@@ -53,6 +53,14 @@ const OPEN_METHOD_PAGE_MAP = {
   history: '/html/rh.html',
 };
 
+/** 直达按钮列展示的四个目标页面（顺序即按钮顺序）。 */
+const PAGE_BUTTON_TARGETS = [
+  { key: 'detail', icon: 'info' },
+  { key: 'download', icon: 'file_download' },
+  { key: 'doc', icon: 'description' },
+  { key: 'history', icon: 'track_changes' },
+];
+
 /** 排序状态 */
 let sortKey = 'id';
 let sortDirection = 'asc';
@@ -92,6 +100,7 @@ function createThead() {
     { text: t('list.header.id'), sortable: true, key: 'id' },
     { text: t('list.header.tags'), sortable: false, key: null },
     { text: t('list.header.bookmark'), sortable: false, key: null },
+    { text: t('list.header.pages'), sortable: false, key: null },
   ];
   headers.forEach(({ text, sortable, key }) => {
     const th = document.createElement('th');
@@ -179,6 +188,25 @@ function renderTableBody(tbody, iconSize) {
     bookmarkCell.appendChild(bookmarkLink);
     row.appendChild(bookmarkCell);
 
+    // 直达按钮单元格：四个目标页面各一枚图标按钮，点击直达对应页面。
+    const pagesCell = document.createElement('td');
+    pagesCell.classList.add('xf-list-table-col-pages');
+    PAGE_BUTTON_TARGETS.forEach(({ key, icon }) => {
+      const pageName = t(`list.pages.${key}`);
+      const btn = document.createElement('a');
+      btn.className = 'xf-list-page-btn mdui-ripple';
+      btn.href = withShowHidden(`${OPEN_METHOD_PAGE_MAP[key]}?id=${item.id}`);
+      btn.title = pageName;
+      btn.setAttribute('aria-label', pageName);
+      const iconEl = document.createElement('i');
+      iconEl.className = 'mdui-icon material-icons';
+      iconEl.textContent = icon;
+      iconEl.setAttribute('aria-hidden', 'true');
+      btn.appendChild(iconEl);
+      pagesCell.appendChild(btn);
+    });
+    row.appendChild(pagesCell);
+
     fragment.appendChild(row);
   });
   tbody.replaceChildren(fragment);
@@ -197,8 +225,14 @@ export function refreshBookmarkColumn(container) {
   });
 }
 
-/** 表格点击事件委托：排序（表头）/ 导航（数据行）/ 收藏（切换）。 */
+/** 表格点击事件委托：排序（表头）/ 导航（数据行）/ 收藏（切换）/ 直达按钮。 */
 function handleTableClick(event) {
+  // 直达按钮自身是 <a>，放行默认导航即可；只拦住整行跳转，避免覆盖按钮目标。
+  if (event.target.closest('.xf-list-page-btn')) {
+    event.stopPropagation();
+    return;
+  }
+
   const bookmarkLink = event.target.closest('.xf-bookmark-link');
   if (bookmarkLink) {
     event.stopPropagation();
@@ -233,6 +267,8 @@ function handleTableClick(event) {
 /** 表格键盘事件委托：Enter/Space 导航或排序。 */
 function handleTableKeydown(event) {
   if (event.key === 'Enter' || event.key === ' ') {
+    // 直达按钮是 <a>，交给浏览器原生激活，不能 preventDefault 吞掉。
+    if (event.target.closest('.xf-list-page-btn')) return;
     // 焦点在收藏链接上时只切换收藏，不能触发整行跳转。
     const bookmarkLink = event.target.closest('.xf-bookmark-link');
     if (bookmarkLink) {

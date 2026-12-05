@@ -365,12 +365,22 @@ const enUS = {
       id: 'ID',
       tags: 'Tags',
       bookmark: 'Saved',
+      pages: 'Open',
+    },
+    pages: {
+      detail: 'Details',
+      download: 'Download',
+      doc: 'Docs',
+      history: 'Version History',
     },
   },
 
   // Detail page
   detail: {
     title: 'Resource Details',
+    openMethodHint: 'Want to open the download page directly? You can set the default open method on the Behavior Settings page!',
+    openMethodHintGo: 'Go to Behavior Settings',
+    openMethodHintDismiss: "Don't show again",
     pageTitle: 'Resource Details - FCL Download Site',
     description: 'View detailed information about resources on FCL Download Site, including version numbers, supported Android versions, download mirror configuration, and more.',
     operations: 'Operations',
@@ -511,6 +521,7 @@ const enUS = {
       '图标尺寸（px）': 'Icon Size (px)',
       '资源列表页默认打开方式': 'Default Open Method for Resource List',
       '书签默认打开方式': 'Default Open Method for Bookmarks',
+      '不再显示详情页打开方式提示': "Don't Show Detail Page Open Method Hint Again",
     },
     option: {
       '字节数格式化前缀': {

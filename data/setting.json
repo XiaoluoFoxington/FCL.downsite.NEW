@@ -146,6 +146,13 @@
             "min": 1,
             "default": 64,
             "storageKey": "fdn-detail-icon-size"
+          },
+          {
+            "id": 6,
+            "name": "不再显示详情页打开方式提示",
+            "type": "switch",
+            "default": false,
+            "storageKey": "fdn-detail-openHintDismissed"
           }
         ]
       }

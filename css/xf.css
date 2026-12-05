@@ -340,6 +340,43 @@ body {
   cursor: pointer;
 }
 
+/* 详情页顶部的默认打开方式提示条 */
+.xf-openmethod-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+  padding: 8px 16px;
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.06);
+}
+
+html[data-xf-theme="dark"] .xf-openmethod-hint {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* 列表页直达按钮列 */
+.xf-list-table-col-pages {
+  white-space: nowrap;
+}
+
+.xf-list-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+
+.xf-list-page-btn .mdui-icon {
+  font-size: 18px;
+}
+
 .xf-bookmark-icon {
   vertical-align: middle;
   border-radius: 50%;

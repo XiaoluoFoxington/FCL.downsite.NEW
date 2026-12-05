@@ -378,12 +378,22 @@ const zhCN = {
       id: 'ID',
       tags: '标签',
       bookmark: '收藏',
+      pages: '前往',
+    },
+    pages: {
+      detail: '详情页',
+      download: '下载页',
+      doc: '文档页',
+      history: '版本历史页',
     },
   },
 
   // 详情页
   detail: {
     title: '资源详情',
+    openMethodHint: '想直接打开下载页？网站行为设置页中可设置默认打开方式！',
+    openMethodHintGo: '转到行为设置页',
+    openMethodHintDismiss: '不再显示',
     pageTitle: '资源详情 - FCL下载站',
     description: '查看FCL下载站中资源的详细信息，包括版本号、支持的Android版本、下载线路配置等。',
     operations: '操作',
@@ -524,6 +534,7 @@ const zhCN = {
       '图标尺寸（px）': '图标尺寸（px）',
       '资源列表页默认打开方式': '资源列表页默认打开方式',
       '书签默认打开方式': '书签默认打开方式',
+      '不再显示详情页打开方式提示': '不再显示详情页打开方式提示',
     },
     option: {
       '字节数格式化前缀': {
