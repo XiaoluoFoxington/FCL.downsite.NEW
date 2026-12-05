@@ -1,0 +1,27 @@
+[
+  {
+    "arch": "all",
+    "url": "https://pan.huang1111.cn/f/QoYEIO/ZalithLauncher-2.9.1.apk",
+    "size": 367203011
+  },
+  {
+    "arch": "arm64-v8a",
+    "url": "https://pan.huang1111.cn/f/25LKf6/ZalithLauncher-2.9.1-arm64-v8a.apk",
+    "size": 183821360
+  },
+  {
+    "arch": "armeabi-v7a",
+    "url": "https://pan.huang1111.cn/f/zNXOtE/ZalithLauncher-2.9.1-armeabi-v7a.apk",
+    "size": 175862385
+  },
+  {
+    "arch": "x86",
+    "url": "https://pan.huang1111.cn/f/dbXNHW/ZalithLauncher-2.9.1-x86.apk",
+    "size": 164825635
+  },
+  {
+    "arch": "x86_64",
+    "url": "https://pan.huang1111.cn/f/9la4Tx/ZalithLauncher-2.9.1-x86_64.apk",
+    "size": 189686680
+  }
+]
