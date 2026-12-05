@@ -326,16 +326,16 @@ const isSafe = (value) => {
 把 `baseUrl` 改成绝对地址：
 
 ```json
-{ "id": 0, "name": "站长提供 (huang1111)", "baseUrl": "https://foldcraftlauncher.cn/data/down", "apiVer": "route1" }
+{ "id": 0, "name": "站长提供 (huang1111)", "baseUrl": "https://foldcraftlauncher.cn/data/down", "apiVer": "mirror-0" }
 ```
 
 此时**必须**补一个适配器，把上游返回的根相对 `nextUrl` 重写为绝对地址，否则它会被解析到你自己的站点：
 
 ```js
-// js/adapters/download/route1.js
+// js/adapters/download/mirror-0.js
 import { adaptPlain } from './plain.js';
 
-export function adaptRoute1(payload, context) {
+export function adaptMirror0(payload, context) {
   const nodes = adaptPlain(payload, context);
   const rebase = (items) => items.map((item) => ({
     ...item,
@@ -351,11 +351,11 @@ export function adaptRoute1(payload, context) {
 并在 `js/adapters/download/index.js` 的注册表初始化时加入：
 
 ```js
-import { adaptRoute1 } from './route1.js';
+import { adaptMirror0 } from './mirror-0.js';
 
 const ADAPTERS = new Map([
   // …原有项…
-  ['route1', adaptRoute1],
+  ['mirror-0', adaptMirror0],
 ]);
 ```
 
