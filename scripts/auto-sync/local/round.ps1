@@ -292,8 +292,20 @@ function Test-GitHubReachable {
     }
     catch {
         # 拿到任何 HTTP 响应（403/404/301 都算）就证明链路是通的；彻底连不上才判不可达。
-        $response = $_.Exception.Response
-        if ($null -ne $response) { try { $response.Close() } catch { }; return $true }
+        # 注意两个 PowerShell 5.1 的坑：
+        #   1. 方法调用抛的异常被包装成 MethodInvocationException（原始 WebException 在
+        #      InnerException 里），$_.Exception 本身没有 Response 属性；
+        #   2. 本脚本开着 StrictMode 2.0，裸访问不存在的属性会抛 PropertyNotFoundException，
+        #      让探测异常逃出 catch 块，把整轮炸成 internal-error。
+        # 所以必须先解包再 -as 转型，绝不裸访问 .Response。
+        $exception = $_.Exception
+        if ($exception -isnot [Net.WebException] -and $null -ne $exception.InnerException) { $exception = $exception.InnerException }
+        $webException = $exception -as [Net.WebException]
+        if ($null -ne $webException -and $null -ne $webException.Response) {
+            try { $webException.Response.Close() } catch { }
+            return $true
+        }
+        Write-RunLog ('[check] 探测异常：' + $_.Exception.GetType().FullName + '：' + $_.Exception.Message)
         return $false
     }
 }
@@ -707,16 +719,27 @@ function Invoke-AutoSyncRound {
                 $networkUp = $false
                 $attemptUsed = 0
                 $probeMs = 0
-                for ($i = 1; $i -le $attempts; $i++) {
-                    $attemptUsed = $i
+                try {
+                    for ($i = 1; $i -le $attempts; $i++) {
+                        $attemptUsed = $i
+                        $networkUp = Test-NetworkAvailable
+                        $probe = [Diagnostics.Stopwatch]::StartNew()
+                        $reachable = Test-GitHubReachable
+                        $probe.Stop()
+                        $probeMs = [int]$probe.ElapsedMilliseconds
+                        Write-RunLog ('[check] 第 ' + $i + '/' + $attempts + ' 次尝试：GitHub ' + $(if ($reachable) { '可达' } else { '不可达' }) + '，网络连接' + $(if ($networkUp) { '正常' } else { '不可用' }) + '，耗时 ' + $probeMs + ' ms')
+                        if ($reachable) { break }
+                        if ($i -lt $attempts -and $waitSeconds -gt 0) { Start-Sleep -Seconds $waitSeconds }
+                    }
+                }
+                catch {
+                    # 探测流程自身出意外（StrictMode 属性访问、.NET 层异常等）时降级为
+                    # 「不可达」处理，绝不让检查把整轮炸成 internal-error。
+                    $checkFailure = $_.Exception.Message
+                    Write-RunLog ('[check] 检查流程异常，按不可达处理：' + $_.Exception.GetType().FullName + '：' + $checkFailure)
+                    $result.warnings += ('GitHub 检查异常：' + $checkFailure)
+                    $reachable = $false
                     $networkUp = Test-NetworkAvailable
-                    $probe = [Diagnostics.Stopwatch]::StartNew()
-                    $reachable = Test-GitHubReachable
-                    $probe.Stop()
-                    $probeMs = [int]$probe.ElapsedMilliseconds
-                    Write-RunLog ('[check] 第 ' + $i + '/' + $attempts + ' 次尝试：GitHub ' + $(if ($reachable) { '可达' } else { '不可达' }) + '，网络连接' + $(if ($networkUp) { '正常' } else { '不可用' }) + '，耗时 ' + $probeMs + ' ms')
-                    if ($reachable) { break }
-                    if ($i -lt $attempts -and $waitSeconds -gt 0) { Start-Sleep -Seconds $waitSeconds }
                 }
                 if ($reachable) {
                     & $mark 'check' 'ok' ('GitHub 可达（第 ' + $attemptUsed + ' 次尝试，耗时 ' + $probeMs + ' ms）')
