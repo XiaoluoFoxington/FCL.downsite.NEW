@@ -456,8 +456,6 @@ function Invoke-NodeSync {
     $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ('fdn-autosync-' + [guid]::NewGuid().ToString('N'))
     [void][System.IO.Directory]::CreateDirectory($tempDir)
     $resultFile = Join-Path $tempDir 'result.json'
-    $stdoutFile = Join-Path $tempDir 'stdout.log'
-    $stderrFile = Join-Path $tempDir 'stderr.log'
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $nodePath
     $psi.Arguments = ConvertTo-WindowsArgument $syncScript
@@ -476,6 +474,11 @@ function Invoke-NodeSync {
     foreach ($name in @('GITHUB_ACTIONS', 'GITHUB_OUTPUT', 'GITHUB_STEP_SUMMARY', 'GITHUB_REPOSITORY', 'GITHUB_REF_NAME', 'GITHUB_TOKEN')) { $psi.EnvironmentVariables[$name] = '' }
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
+    # 子进程输出必须显式按 UTF-8 解码：node/sync.mjs 输出 UTF-8，不指定时 .NET Framework
+    # 会按系统 ANSI 代码页（中文系统 GBK）解码，stdout/stderr 全变乱码（结果文件不受影响，
+    # 它是按 UTF-8 用 ReadAllText 读的）。
+    $psi.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    $psi.StandardErrorEncoding = New-Object System.Text.UTF8Encoding($false)
     $process = New-Object System.Diagnostics.Process
     $process.StartInfo = $psi
     $outTask = $null
@@ -693,7 +696,7 @@ function Invoke-AutoSyncRound {
         }
 
         if (-not $skipRest) {
-            # GitHub 可达性检查（部署阶段最前）：GFW 下 GH 间歇性可达，先探一轮，
+            # GitHub 可达性检查（准备阶段：连接 WiFi 之后）：GFW 下 GH 间歇性可达，先探一轮，
             # 不可达就别让 pull/sync 撞半天超时才失败。
             #   有网但 GH 不可达 → 「预期失败」（新状态，托盘绿叉，按配置可提前重试）；
             #   没网或探测异常   → 走普通 failure。

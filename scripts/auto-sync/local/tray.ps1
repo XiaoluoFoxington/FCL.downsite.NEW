@@ -677,8 +677,7 @@ function Build-ConfigMenu {
     Add-ConfigToggle $wifi '优先使用已保存密码' 'wifi.useSavedFirst'
     Add-ConfigToggle $wifi '不检查网络，总是连' 'wifi.alwaysConnect'
     Add-ConfigToggle $wifi '失败时跳过整次' 'wifi.skipOnFailure'
-
-    $check = New-SubMenu $configRoot 'GH可达性检查'
+    $check = New-SubMenu $prepare 'GH可达性检查'
     Add-ConfigToggle $check '总开关' 'stages.check.enabled'
     Add-NumberConfigItem $check '设定尝试次数' 'stages.check.attempts' 'GitHub 检查尝试次数' '次数' 1 10 '次'
     Add-NumberConfigItem $check '设定尝试间隔' 'stages.check.waitSeconds' 'GitHub 检查重试间隔' '秒' 0 60 '秒' '不等待'
