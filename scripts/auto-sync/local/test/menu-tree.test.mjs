@@ -103,7 +103,8 @@ test('真实菜单树：部署 → 托盘外观 → 图标 保留嵌套', { skip
 test('真实菜单树：准备阶段保留「无网时连指定WiFi」外层', { skip: SKIP }, () => {
   const tree = readMenuTree();
   const prepare = childrenOf(tree, '配置/准备阶段');
-  assert.deepEqual(prepare, ['无网时连指定WiFi'], '准备阶段下应只有这个外套子菜单');
+  // WiFi 在前，GH 可达性检查（连接 WiFi 之后）在后
+  assert.deepEqual(prepare, ['无网时连指定WiFi', 'GH可达性检查'], '准备阶段下应有 WiFi 外套与 GH 检查两个子菜单');
 
   const wifi = childrenOf(tree, '配置/准备阶段/无网时连指定WiFi');
   assert.ok(wifi.includes('总开关'), 'WiFi 设置缺「总开关」');
@@ -114,15 +115,16 @@ test('真实菜单树：准备阶段保留「无网时连指定WiFi」外层', {
   assert.ok(wifi.includes('失败时跳过整次'), '缺「失败时跳过整次」');
 });
 
-test('真实菜单树：GH可达性检查独立成组', { skip: SKIP }, () => {
+test('真实菜单树：GH可达性检查收在准备阶段、位于WiFi之后', { skip: SKIP }, () => {
   const tree = readMenuTree();
   const all = flatten(tree);
 
-  // GH 检查是独立于「准备阶段」的顶层子菜单，且排在 pull 阶段之前
-  assert.ok(all.includes('配置/GH可达性检查'), '缺少「GH可达性检查」子菜单');
-  assert.ok(all.includes('配置/GH可达性检查/总开关'), 'GH检查缺「总开关」');
-  assert.ok(hasChildStartingWith(tree, '配置/GH可达性检查', '设定尝试次数'), 'GH检查缺「设定尝试次数」');
-  assert.ok(hasChildStartingWith(tree, '配置/GH可达性检查', '设定尝试间隔'), 'GH检查缺「设定尝试间隔」');
+  // GH 检查是「准备阶段」里的第二个子菜单（连接 WiFi 之后），不得平铺到配置顶层或部署阶段
+  assert.ok(all.includes('配置/准备阶段/GH可达性检查'), '缺少「配置/准备阶段/GH可达性检查」');
+  assert.ok(!all.includes('配置/GH可达性检查'), 'GH 检查不应平铺在配置顶层');
+  assert.ok(all.includes('配置/准备阶段/GH可达性检查/总开关'), 'GH检查缺「总开关」');
+  assert.ok(hasChildStartingWith(tree, '配置/准备阶段/GH可达性检查', '设定尝试次数'), 'GH检查缺「设定尝试次数」');
+  assert.ok(hasChildStartingWith(tree, '配置/准备阶段/GH可达性检查', '设定尝试间隔'), 'GH检查缺「设定尝试间隔」');
 });
 
 test('真实菜单树：各阶段与结束阶段的层级', { skip: SKIP }, () => {

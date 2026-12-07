@@ -693,7 +693,7 @@ function Invoke-AutoSyncRound {
         }
 
         if (-not $skipRest) {
-            # GitHub 可达性检查（部署阶段最前）：GFW 下 GH 间歇性可达，先探一轮，
+            # GitHub 可达性检查（准备阶段：连接 WiFi 之后）：GFW 下 GH 间歇性可达，先探一轮，
             # 不可达就别让 pull/sync 撞半天超时才失败。
             #   有网但 GH 不可达 → 「预期失败」（新状态，托盘绿叉，按配置可提前重试）；
             #   没网或探测异常   → 走普通 failure。

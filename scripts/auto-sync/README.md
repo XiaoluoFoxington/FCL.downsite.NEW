@@ -215,10 +215,10 @@ fdn-autosync-tray
       优先使用已保存密码（勾选）
       不检查网络，总是连（勾选）
       失败时跳过整次（勾选）
-  GH可达性检查 >
-    总开关（勾选）
-    设定尝试次数(3次)…
-    设定尝试间隔(5秒)…
+    GH可达性检查 >
+      总开关（勾选）
+      设定尝试次数(3次)…
+      设定尝试间隔(5秒)…
   pull阶段 >
     跳过此阶段（勾选）
     变基模式 > rebase / ff-only
@@ -305,7 +305,7 @@ fdn-autosync-tray
 | scheduler | `expectedFailureRetryMinutes` | `3` | **预期失败**后提前重试的分钟数（GH 被墙通常几分钟就恢复）；`0` = 关闭，按正常间隔等 |
 | scheduler | `catchUpOnWake` | `true` | 休眠唤醒后发现错过计划时**最多补跑一轮**（不连续补） |
 | wifi | `enabled` 等 | 关 | WiFi 管理总开关与策略，见下文「同步前联网」 |
-| stages.check | `enabled` / `attempts` / `waitSeconds` | 开 / `3` / `5` | **部署阶段最开始**的 GitHub 可达性检查：探测 `github.com:443` 的 TCP + HTTPS；有网但 GH 不可达 → 本轮记为「预期失败」并跳过 pull/sync/commit/push；无网 → 普通失败。重试 `attempts` 次、每次间隔 `waitSeconds` 秒 |
+| stages.check | `enabled` / `attempts` / `waitSeconds` | 开 / `3` / `5` | **准备阶段、连接 WiFi 之后**的 GitHub 可达性检查：探测 `github.com:443` 的 TCP + HTTPS；有网但 GH 不可达 → 本轮记为「预期失败」并跳过 pull/sync/commit/push；无网 → 普通失败。重试 `attempts` 次、每次间隔 `waitSeconds` 秒 |
 | stages.pull | `enabled` / `strategy` | 开 / `rebase` | 是否同步前拉取、策略 `rebase` 或 `ff-only` |
 | stages.sync | `enabled` | 开 | 是否执行 `sync.mjs`（关掉 = 只跑 Git 阶段，调试用） |
 | stages.commit | `enabled` / `identityMode` / `userName` / `userEmail` | 开 / `gha` | 身份：`gha` = `github-actions[bot]`（与 GHA 一致）/ `default` = 本机 git 配置 / `custom` = 下面两项（只作用于本仓库提交，不写 `--global`） |
@@ -330,8 +330,7 @@ fdn-autosync-tray
 ### 六个阶段与结果判定
 
 ```text
-Prepare（检查工作区，必要时连 WiFi）
-  → Check（GitHub 可达性检查，部署阶段最开始：有网但 GH 被墙 → 预期失败，提前收工）
+Prepare（检查工作区，必要时连 WiFi，随后做 GitHub 可达性检查：有网但 GH 被墙 → 预期失败，提前收工）
   → Pull（fetch + rebase/ff-only，工作区脏则跳过，不覆盖你的改动）
   → Sync（调用 sync.mjs 本体：探测 → 登录 → 离线下载 → 直链 → 写 data/down JSON）
   → Commit（逐软件提交 data/down/<id>，不碰其它文件）
@@ -367,7 +366,7 @@ Prepare（检查工作区，必要时连 WiFi）
 
 「有没有网」的判据：依次探测 `223.5.5.5:53` / `119.29.29.29:53` / `www.baidu.com:443`，任一连通即算有网。
 **不拿 GitHub 判断有网**——GFW 间歇性阻断时 GH 的 TCP 也会失败，用它会误判成「没网」而错误触发 WiFi 重连。
-GitHub 是否可达由 Check 阶段单独探测（TCP + HTTPS 双重验证，防「TCP 通但 TLS 被 RST」的假可达）。
+GitHub 是否可达由准备阶段（连接 WiFi 之后）的可达性检查单独探测（TCP + HTTPS 双重验证，防「TCP 通但 TLS 被 RST」的假可达）。
 
 ### 行为与注意
 
