@@ -63,6 +63,45 @@ function Write-RoundLog {
     [System.IO.File]::AppendAllText((Join-Path $folder 'run.log'), $line + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
 }
 
+# ------------------------- 每轮独立运行日志 -------------------------
+# run.log 是所有轮共用的聚合日志；run-<轮次>-<时刻>.log 才是「本轮专属」的完整运行日志：
+# 除阶段结论外，还写入 node sync.mjs 的完整 stdout/stderr（此前 stdout 直接被丢弃，事后无法追查）。
+# 文件落在同一天的日期目录里，随保留天数清理一起回收。
+$script:RunLogPath = ''
+$script:RunLogUtf8 = New-Object System.Text.UTF8Encoding($false)
+
+function Start-RunLog {
+    param([string]$RunId)
+    $now = Get-Date
+    $folder = Join-Path (Join-Path (Join-Path (Join-Path $LocalDir 'logs') $now.ToString('yyyy')) $now.ToString('MM')) $now.ToString('dd')
+    [void][System.IO.Directory]::CreateDirectory($folder)
+    # RunId 在托盘重启后会从头计数，拼上时刻保证同一天多次启动也不互相覆盖。
+    $script:RunLogPath = Join-Path $folder ('run-' + $RunId + '-' + $now.ToString('HHmmss') + '.log')
+}
+
+function Write-RunLog {
+    param([string]$Message)
+    if (-not $script:RunLogPath) { return }
+    try {
+        $stamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fff', [Globalization.CultureInfo]::InvariantCulture)
+        [System.IO.File]::AppendAllText($script:RunLogPath, '[' + $stamp + '] ' + (ConvertTo-SafeLogText $Message $script:RoundConfig) + "`r`n", $script:RunLogUtf8)
+    }
+    catch { }
+}
+
+function Write-RunLogBlock {
+    # 整段原文落盘（逐行脱敏但保留换行结构），用于 node stdout/stderr 这类多行输出。
+    param([string]$Text)
+    if (-not $script:RunLogPath -or [string]::IsNullOrEmpty($Text)) { return }
+    try {
+        $lines = $Text -split "`r?`n"
+        $parts = New-Object System.Collections.Generic.List[string]
+        foreach ($line in $lines) { $parts.Add((ConvertTo-SafeLogText $line $script:RoundConfig 4000)) }
+        [System.IO.File]::AppendAllText($script:RunLogPath, (($parts -join "`r`n")) + "`r`n", $script:RunLogUtf8)
+    }
+    catch { }
+}
+
 function ConvertTo-WindowsArgument {
     param([AllowEmptyString()][string]$Value)
     if ($Value.Length -gt 0 -and $Value -notmatch '[\s"]') { return $Value }
@@ -201,18 +240,61 @@ function Get-ConnectedSsid {
     return ''
 }
 
-function Test-InternetConnectivity {
+function Test-TcpPort {
+    param([string]$HostName, [int]$Port, [int]$TimeoutMs = 2000)
     $client = $null
     try {
         $client = New-Object System.Net.Sockets.TcpClient
-        $async = $client.BeginConnect('api.github.com', 443, $null, $null)
-        if (-not $async.AsyncWaitHandle.WaitOne(5000, $false)) { return $false }
+        $async = $client.BeginConnect($HostName, $Port, $null, $null)
+        if (-not $async.AsyncWaitHandle.WaitOne($TimeoutMs, $false)) { return $false }
         $client.EndConnect($async)
         return $true
     }
     catch { return $false }
     finally {
         if ($null -ne $client) { try { $client.Dispose() } catch { } }
+    }
+}
+
+function Test-NetworkAvailable {
+    # 「有没有网」绝不能拿 api.github.com 判断：GFW 间歇性阻断时 GitHub 的 TCP 也会失败，
+    # 会把「有网但 GH 被墙」误判成「没网」，进而错误触发 WiFi 重连。这里依次探测国内
+    # 高可用地址（阿里 DNS / 腾讯 DNS / 百度 443），任一连通即认为有网络连接。
+    foreach ($target in @(@('223.5.5.5', 53), @('119.29.29.29', 53), @('www.baidu.com', 443))) {
+        if (Test-TcpPort -HostName $target[0] -Port $target[1] -TimeoutMs 1500) { return $true }
+    }
+    return $false
+}
+
+function Test-GitHubReachable {
+    param([int]$TimeoutMs = 8000)
+    # GitHub 可达性必须验证到 HTTPS：GFW 常见形态是 TCP 三次握手放行、TLS 握手被 RST，
+    # 只测 TCP 会把「被墙」误判成「可达」。
+    if (-not (Test-TcpPort -HostName 'github.com' -Port 443 -TimeoutMs ([math]::Min(3000, $TimeoutMs)))) { return $false }
+    try {
+        # PowerShell 5.1 的默认 SecurityProtocol 可能不含 TLS 1.2，缺了就补上（只影响本进程）。
+        $current = [Net.ServicePointManager]::SecurityProtocol
+        if (($current -band [Net.SecurityProtocolType]::Tls12) -eq 0) {
+            [Net.ServicePointManager]::SecurityProtocol = $current -bor [Net.SecurityProtocolType]::Tls12
+        }
+    }
+    catch { }
+    try {
+        $request = [Net.HttpWebRequest]::Create('https://github.com/')
+        $request.Method = 'HEAD'
+        $request.Timeout = $TimeoutMs
+        $request.ReadWriteTimeout = $TimeoutMs
+        $request.AllowAutoRedirect = $false
+        $request.UserAgent = 'fdn-autosync-tray'
+        $response = $request.GetResponse()
+        try { $response.Close() } catch { }
+        return $true
+    }
+    catch {
+        # 拿到任何 HTTP 响应（403/404/301 都算）就证明链路是通的；彻底连不上才判不可达。
+        $response = $_.Exception.Response
+        if ($null -ne $response) { try { $response.Close() } catch { }; return $true }
+        return $false
     }
 }
 
@@ -254,7 +336,7 @@ function Wait-ForWifiConnection {
     param([string]$Ssid, [int]$TimeoutSeconds = 35)
     $end = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     do {
-        if ((Get-ConnectedSsid) -eq $Ssid -and (Test-InternetConnectivity)) { return $true }
+        if ((Get-ConnectedSsid) -eq $Ssid -and (Test-NetworkAvailable)) { return $true }
         Start-Sleep -Seconds 1
     } while ([DateTime]::UtcNow -lt $end)
     return $false
@@ -285,20 +367,25 @@ function Start-WifiPreparation {
     if (-not [bool](Get-ConfigPathValue $wifi 'enabled' $false)) { return $prepared }
     $ssid = [string](Get-ConfigPathValue $wifi 'ssid' '')
     if ([string]::IsNullOrWhiteSpace($ssid)) { throw 'WiFi 管理已启用但 SSID 为空' }
-    if (-not [bool](Get-ConfigPathValue $wifi 'alwaysConnect' $false) -and (Test-InternetConnectivity)) { return $prepared }
+    if (-not [bool](Get-ConfigPathValue $wifi 'alwaysConnect' $false) -and (Test-NetworkAvailable)) { return $prepared }
     if ((Get-ConnectedSsid) -eq $ssid) { return $prepared }
 
     $netsh = (Get-Command netsh.exe -ErrorAction Stop).Source
     $profileName = ''
-    if ([bool](Get-ConfigPathValue $wifi 'useSavedFirst' $true)) { $profileName = Get-SavedWifiProfileName $ssid }
+    if ([bool](Get-ConfigPathValue $wifi 'useSavedFirst' $true)) {
+        $profileName = Get-SavedWifiProfileName $ssid
+        if ($profileName) { Write-RoundLog ('WiFi：使用已保存的配置「' + $profileName + '」连接') }
+    }
     if (-not $profileName) { $profileName = $ssid }
     $connected = $false
     $output = & $netsh wlan connect name=$profileName ssid=$ssid 2>&1
     if ($LASTEXITCODE -eq 0) { $connected = Wait-ForWifiConnection $ssid 20 }
+    else { Write-RoundLog ('WiFi：连接请求失败（netsh 退出码 ' + $LASTEXITCODE + '）') 'WARN' }
     if (-not $connected -and -not [string]::IsNullOrEmpty([string](Get-ConfigPathValue $wifi 'password' ''))) {
         $temporaryProfileName = Add-TemporaryWifiProfile $ssid ([string](Get-ConfigPathValue $wifi 'password' ''))
         $prepared.CreatedProfile = $true
         $profileName = [string]$temporaryProfileName
+        Write-RoundLog ('WiFi：已保存配置不可用，改用临时配置「' + $profileName + '」连接（本轮结束即删）')
         try {
             $output = & $netsh wlan connect name=$profileName ssid=$ssid 2>&1
             if ($LASTEXITCODE -eq 0) { $connected = Wait-ForWifiConnection $ssid 25 }
@@ -333,6 +420,7 @@ function Complete-WifiPreparation {
             if ((Get-ConnectedSsid) -eq $Prepared.Ssid) {
                 $null = & $netsh wlan disconnect 2>&1
                 if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段断开 WiFi 失败' 'WARN' }
+                else { Write-RoundLog ('结束阶段：已断开本轮连接的 WiFi（' + $Prepared.Ssid + '）') }
             }
             else { Write-RoundLog '结束阶段未断开：当前网络已不是本轮连接的 WiFi' 'WARN' }
         }
@@ -343,6 +431,7 @@ function Complete-WifiPreparation {
         try {
             $null = & $netsh wlan delete profile name=$Prepared.ProfileName 2>&1
             if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段删除本轮临时 WiFi 配置失败' 'WARN' }
+            else { Write-RoundLog ('结束阶段：已删除本轮临时 WiFi 配置「' + $Prepared.ProfileName + '」') }
         }
         catch { Write-RoundLog ('结束阶段删除本轮临时 WiFi 配置失败：' + $_.Exception.Message) 'WARN' }
     }
@@ -408,9 +497,21 @@ function Invoke-NodeSync {
         $process.WaitForExit()
         $out = [string]$outTask.Result
         $err = [string]$errTask.Result
-        # stdout 可能包含第三方库诊断；本地状态只依赖结果文件，避免把不受控输出写入长期日志。
+        Write-RunLog ('[sync] node 进程退出，退出码 ' + $process.ExitCode)
+        # stdout 是 sync.mjs 的完整过程日志（树形缩进），此前直接丢弃，现在整段落入本轮运行日志；
+        # stderr 只把非空行摘进 run.log，全文两份都在本轮运行日志里可查。
+        if ($out) {
+            Write-RunLog '[sync] ===== stdout 开始 ====='
+            Write-RunLogBlock $out
+            Write-RunLog '[sync] ===== stdout 结束 ====='
+        }
         foreach ($line in ($err -split "`r?`n")) {
             if (-not [string]::IsNullOrWhiteSpace($line)) { Write-RoundLog ('[sync:stderr] ' + $line) }
+        }
+        if ($err) {
+            Write-RunLog '[sync] ===== stderr 开始 ====='
+            Write-RunLogBlock $err
+            Write-RunLog '[sync] ===== stderr 结束 ====='
         }
         $payload = $null
         if (Test-Path -LiteralPath $resultFile -PathType Leaf) {
@@ -525,6 +626,7 @@ function Get-AheadCount {
 
 function Invoke-AutoSyncRound {
     param([string]$RoundId)
+    Start-RunLog $RoundId
     $result = [ordered]@{
         status = 'failure'; startedAt = (Get-Date).ToString('o'); finishedAt = ''; durationMs = 0
         message = ''; stats = $null; error = $null; stages = @(); warnings = @(); committed = $false; pushed = $false
@@ -533,14 +635,31 @@ function Invoke-AutoSyncRound {
     $prepared = [pscustomobject]@{ ConnectedByUs = $false; CreatedProfile = $false; Ssid = ''; ProfileName = '' }
     $failed = $false
     $internalError = $false
+    $expectedFailure = $false
     $skipRest = $false
     $payload = $null
     $stageList = New-Object System.Collections.ArrayList
     $mark = {
         param([string]$Name, [string]$Status, [string]$Text)
         [void]$stageList.Add([pscustomobject]@{ name = $Name; status = $Status; message = $Text })
-        Write-RoundLog ('[' + $Name + '] ' + $Text) $(if ($Status -eq 'failed') { 'ERROR' } elseif ($Status -eq 'skipped') { 'WARN' } else { 'INFO' })
+        $line = '[' + $Name + '] ' + $Text
+        Write-RoundLog $line $(if ($Status -eq 'failed') { 'ERROR' } elseif ($Status -eq 'skipped') { 'WARN' } else { 'INFO' })
+        Write-RunLog $line
     }
+    Write-RunLog ('===== fdn-autosync-tray 第 ' + $RoundId + ' 轮 =====')
+    Write-RunLog ('开始时间：' + $result.startedAt)
+    # PS 5.1 没有三元运算符，用小 scriptblock 做「开/关」映射。
+    $onOff = { param($Value) if ([bool]$Value) { '开' } else { '关' } }
+    $stageSwitch = 'pull={0}({1}) sync={2} commit={3}({4}) push={5} check={6} wifi={7}' -f `
+        (& $onOff (Get-ConfigPathValue $script:RoundConfig 'stages.pull.enabled' $true)), `
+        (Get-ConfigPathValue $script:RoundConfig 'stages.pull.strategy' 'rebase'), `
+        (& $onOff (Get-ConfigPathValue $script:RoundConfig 'stages.sync.enabled' $true)), `
+        (& $onOff (Get-ConfigPathValue $script:RoundConfig 'stages.commit.enabled' $true)), `
+        (Get-ConfigPathValue $script:RoundConfig 'stages.commit.identityMode' 'gha'), `
+        (& $onOff (Get-ConfigPathValue $script:RoundConfig 'stages.push.enabled' $true)), `
+        (& $onOff (Get-ConfigPathValue $script:RoundConfig 'stages.check.enabled' $true)), `
+        (& $onOff (Get-ConfigPathValue $script:RoundConfig 'wifi.enabled' $false))
+    Write-RunLog ('阶段开关：' + $stageSwitch)
 
     try {
         # 必须先检查全仓库；脏树时不碰 WiFi、Pull、同步、Commit 或 Push。
@@ -571,6 +690,48 @@ function Invoke-AutoSyncRound {
                 }
                 else { $result.warnings += $wifiFailure; & $mark 'wifi' 'skipped' ($wifiFailure + '；配置允许继续同步') }
             }
+        }
+
+        if (-not $skipRest) {
+            # GitHub 可达性检查（部署阶段最前）：GFW 下 GH 间歇性可达，先探一轮，
+            # 不可达就别让 pull/sync 撞半天超时才失败。
+            #   有网但 GH 不可达 → 「预期失败」（新状态，托盘绿叉，按配置可提前重试）；
+            #   没网或探测异常   → 走普通 failure。
+            if ([bool](Get-ConfigPathValue $script:RoundConfig 'stages.check.enabled' $true)) {
+                $attempts = [math]::Max(1, [int](Get-ConfigPathValue $script:RoundConfig 'stages.check.attempts' 3))
+                $waitSeconds = [math]::Max(0, [int](Get-ConfigPathValue $script:RoundConfig 'stages.check.waitSeconds' 5))
+                $reachable = $false
+                $networkUp = $false
+                $attemptUsed = 0
+                $probeMs = 0
+                for ($i = 1; $i -le $attempts; $i++) {
+                    $attemptUsed = $i
+                    $networkUp = Test-NetworkAvailable
+                    $probe = [Diagnostics.Stopwatch]::StartNew()
+                    $reachable = Test-GitHubReachable
+                    $probe.Stop()
+                    $probeMs = [int]$probe.ElapsedMilliseconds
+                    Write-RunLog ('[check] 第 ' + $i + '/' + $attempts + ' 次尝试：GitHub ' + $(if ($reachable) { '可达' } else { '不可达' }) + '，网络连接' + $(if ($networkUp) { '正常' } else { '不可用' }) + '，耗时 ' + $probeMs + ' ms')
+                    if ($reachable) { break }
+                    if ($i -lt $attempts -and $waitSeconds -gt 0) { Start-Sleep -Seconds $waitSeconds }
+                }
+                if ($reachable) {
+                    & $mark 'check' 'ok' ('GitHub 可达（第 ' + $attemptUsed + ' 次尝试，耗时 ' + $probeMs + ' ms）')
+                }
+                else {
+                    $failed = $true; $skipRest = $true
+                    if ($networkUp) {
+                        $expectedFailure = $true
+                        $result.message = 'GitHub 不可达，但网络连接正常（预期失败，疑似间歇性阻断）；本轮跳过 pull/sync/commit/push'
+                        & $mark 'check' 'failed' $result.message
+                    }
+                    else {
+                        $result.message = 'GitHub 不可达，且当前没有可用的网络连接；本轮跳过 pull/sync/commit/push'
+                        & $mark 'check' 'failed' $result.message
+                    }
+                }
+            }
+            else { & $mark 'check' 'skipped' 'GitHub 可达性检查已关闭' }
         }
 
         if (-not $skipRest) {
@@ -662,14 +823,19 @@ function Invoke-AutoSyncRound {
     $result.durationMs = $timer.ElapsedMilliseconds
     $result.stages = @($stageList.ToArray())
     if ($internalError) { $result.status = 'internal-error' }
+    elseif ($expectedFailure) { $result.status = 'expected-failure' }
     elseif ($failed) { $result.status = 'failure' }
     elseif ($result.committed -or $result.pushed -or ($payload -and -not [bool](Get-ConfigPathValue $payload 'allLatest' $false))) { $result.status = 'success' }
     else { $result.status = 'up-to-date' }
     if (-not $result.message) {
         if ($result.status -eq 'success') { $result.message = '自动同步成功' }
         elseif ($result.status -eq 'up-to-date') { $result.message = '当前已是最新' }
+        elseif ($result.status -eq 'expected-failure') { $result.message = 'GitHub 暂时不可达（预期失败）' }
         else { $result.message = '自动同步失败' }
     }
+    Write-RunLog ('===== 本轮结束：' + $result.status + '，用时 ' + $result.durationMs + ' ms =====')
+    Write-RunLog ('结果消息：' + $result.message)
+    foreach ($warning in $result.warnings) { Write-RunLog ('警告：' + [string]$warning) }
     if ($null -ne $payload) {
         $items = @()
         $versionTotal = 0

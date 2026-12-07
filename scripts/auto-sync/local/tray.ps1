@@ -68,6 +68,9 @@ $script:PowerModeSubscribed = $false
 $script:LastIconCacheKey = ''
 $script:LastLogCleanupDate = ''
 $script:MenuClickHandler = $null
+# 本次托盘进程启动以来的运行统计（菜单「详细状态」里「自此次启动」一行的数据源），
+# 只存在于内存，不写 state.json；重启托盘即从零开始。
+$script:SessionStats = [pscustomobject]@{ runs = 0; success = 0; 'up-to-date' = 0; 'expected-failure' = 0; failure = 0; 'internal-error' = 0 }
 
 # ----------------------------- 小工具 -----------------------------
 function Get-ConfigValue {
@@ -131,9 +134,10 @@ function New-DefaultConfig {
         version = 1
         runtime = [pscustomobject]@{ nodePath = ''; syncTimeoutMinutes = 120; pullTimeoutMinutes = 10; pushTimeoutMinutes = 5 }
         startup = [pscustomobject]@{ enabled = $false; runOnStart = $true }
-        scheduler = [pscustomobject]@{ intervalMinutes = 10; catchUpOnWake = $true }
+        scheduler = [pscustomobject]@{ intervalMinutes = 10; catchUpOnWake = $true; expectedFailureRetryMinutes = 3 }
         wifi = [pscustomobject]@{ enabled = $false; ssid = ''; password = ''; useSavedFirst = $true; alwaysConnect = $false; skipOnFailure = $true; disconnectAfter = $false; disconnectEvenOnFailure = $true; forgetOnDisconnect = $false }
         stages = [pscustomobject]@{
+            check = [pscustomobject]@{ enabled = $true; attempts = 3; waitSeconds = 5 }
             pull = [pscustomobject]@{ enabled = $true; strategy = 'rebase' }
             sync = [pscustomobject]@{ enabled = $true }
             commit = [pscustomobject]@{ enabled = $true; identityMode = 'gha'; userName = ''; userEmail = '' }
@@ -142,7 +146,8 @@ function New-DefaultConfig {
         credentials = [pscustomobject]@{ H1111_SESSION = ''; H1111_USER = ''; H1111_PASSWORD = ''; GH_TOKEN = ''; PUSH_TOKEN = '' }
         notifications = [pscustomobject]@{
             mode = 'standard'
-            standard = [pscustomobject]@{ success = $true; 'up-to-date' = $false; failure = $true; 'internal-error' = $true }
+            language = 'zh'
+            standard = [pscustomobject]@{ success = $true; 'up-to-date' = $false; 'expected-failure' = $true; failure = $true; 'internal-error' = $true }
             cumulative = [pscustomobject]@{ everyRuns = 7; internalErrorMode = 'always' }
         }
         appearance = [pscustomobject]@{ iconPath = $null }
@@ -241,6 +246,7 @@ function Get-StatusLines {
         $label = switch ($status) {
             'success' { '上次成功' }
             'up-to-date' { '上次已是最新' }
+            'expected-failure' { '上次预期失败' }
             'failure' { '上次失败' }
             'internal-error' { '上次内部错误' }
             default { '上次' + $status }
@@ -349,8 +355,8 @@ function New-DefaultState {
         totalRuns = 0
         lastRun = $null
         nextRunAt = $null
-        stats = [pscustomobject]@{ success = 0; 'up-to-date' = 0; failure = 0; 'internal-error' = 0 }
-        notification = [pscustomobject]@{ pendingRuns = 0; success = 0; 'up-to-date' = 0; failure = 0; 'internal-error' = 0 }
+        stats = [pscustomobject]@{ success = 0; 'up-to-date' = 0; 'expected-failure' = 0; failure = 0; 'internal-error' = 0 }
+        notification = [pscustomobject]@{ pendingRuns = 0; success = 0; 'up-to-date' = 0; 'expected-failure' = 0; failure = 0; 'internal-error' = 0 }
     }
 }
 
@@ -672,6 +678,11 @@ function Build-ConfigMenu {
     Add-ConfigToggle $wifi '不检查网络，总是连' 'wifi.alwaysConnect'
     Add-ConfigToggle $wifi '失败时跳过整次' 'wifi.skipOnFailure'
 
+    $check = New-SubMenu $configRoot 'GH可达性检查'
+    Add-ConfigToggle $check '总开关' 'stages.check.enabled'
+    Add-NumberConfigItem $check '设定尝试次数' 'stages.check.attempts' 'GitHub 检查尝试次数' '次数' 1 10 '次'
+    Add-NumberConfigItem $check '设定尝试间隔' 'stages.check.waitSeconds' 'GitHub 检查重试间隔' '秒' 0 60 '秒' '不等待'
+
     $pull = New-SubMenu $configRoot 'pull阶段'
     Add-ConfigToggle $pull '跳过此阶段' 'stages.pull.enabled' $true
     $rebase = New-SubMenu $pull '变基模式'
@@ -712,6 +723,7 @@ function Build-ConfigMenu {
     $standard = New-SubMenu $notifications '标准模式设置'
     Add-ConfigToggle $standard '成功' 'notifications.standard.success'
     Add-ConfigToggle $standard '已是最新' 'notifications.standard.up-to-date'
+    Add-ConfigToggle $standard '预期失败' 'notifications.standard.expected-failure'
     Add-ConfigToggle $standard '失败' 'notifications.standard.failure'
     Add-ConfigToggle $standard '内部错误' 'notifications.standard.internal-error'
     Add-ConfigRadio $notifications '累积模式' 'notifications.mode' 'cumulative'
@@ -720,8 +732,12 @@ function Build-ConfigMenu {
     $internal = New-SubMenu $cumulative '内部错误处理'
     Add-ConfigRadio $internal '总是弹出' 'notifications.cumulative.internalErrorMode' 'always'
     Add-ConfigRadio $internal '不弹出' 'notifications.cumulative.internalErrorMode' 'never'
+    $language = New-SubMenu $notifications '通知语言'
+    Add-ConfigRadio $language '中文' 'notifications.language' 'zh'
+    Add-ConfigRadio $language 'English' 'notifications.language' 'en'
 
     Add-NumberConfigItem $configRoot '设定间隔' 'scheduler.intervalMinutes' '同步间隔' '分钟' 1 1440 'min'
+    Add-NumberConfigItem $configRoot '设定预期失败重试' 'scheduler.expectedFailureRetryMinutes' '预期失败重试间隔' '分钟（0 = 关闭，用正常间隔）' 0 60 'min' '关闭'
     Add-ConfigToggle $configRoot '唤醒后补跑' 'scheduler.catchUpOnWake'
     $misc = New-SubMenu $configRoot '杂项'
     Add-NumberConfigItem $misc '设定日志保留天数' 'logging.retentionDays' '日志保留天数' '天数（0 = 永久）' 0 3650 '天' '永久'
@@ -746,10 +762,11 @@ function Get-TrayMenuTree {
 function Add-DetailSubMenu {
     param($Menu)
     $detail = New-SubMenu $Menu '详细状态'
-    New-InfoItem $detail ('累计：成功 {0}｜最新 {1}｜失败 {2}｜内部错误 {3}' -f [int]$script:State.stats.success, [int]$script:State.stats.'up-to-date', [int]$script:State.stats.failure, [int]$script:State.stats.'internal-error')
+    New-InfoItem $detail ('累计：成功 {0}｜最新 {1}｜预期失败 {2}｜失败 {3}｜内部错误 {4}' -f [int]$script:State.stats.success, [int]$script:State.stats.'up-to-date', [int]$script:State.stats.'expected-failure', [int]$script:State.stats.failure, [int]$script:State.stats.'internal-error')
+    New-InfoItem $detail ('自此次启动：成功 {0}｜最新 {1}｜预期失败 {2}｜失败 {3}｜内部错误 {4}（共 {5} 轮）' -f [int]$script:SessionStats.success, [int]$script:SessionStats.'up-to-date', [int]$script:SessionStats.'expected-failure', [int]$script:SessionStats.failure, [int]$script:SessionStats.'internal-error', [int]$script:SessionStats.runs)
     if ($null -ne $script:State.notification) {
         $notif = $script:State.notification
-        $notifLine = '自上次通知：成功 {0}｜最新 {1}｜失败 {2}｜内部错误 {3}' -f [int]$notif.success, [int]$notif.'up-to-date', [int]$notif.failure, [int]$notif.'internal-error'
+        $notifLine = '自上次通知：成功 {0}｜最新 {1}｜预期失败 {2}｜失败 {3}｜内部错误 {4}' -f [int]$notif.success, [int]$notif.'up-to-date', [int]$notif.'expected-failure', [int]$notif.failure, [int]$notif.'internal-error'
         if ([string](Get-ConfigValue $script:Config 'notifications.mode' 'standard') -eq 'cumulative') {
             $every = [math]::Max(1, [int](Get-ConfigValue $script:Config 'notifications.cumulative.everyRuns' 7))
             $notifLine += ('（{0}/{1}）' -f [int]$notif.pendingRuns, $every)
@@ -855,6 +872,7 @@ function Get-BadgeName {
     switch ([string]$script:State.lastRun.status) {
         'success' { return 'success' }
         'up-to-date' { return 'up-to-date' }
+        'expected-failure' { return 'expected-failure' }
         default { return 'failure' }
     }
 }
@@ -975,13 +993,46 @@ function Send-TrayNotification {
     }
 }
 
+function Get-NotificationLanguage {
+    return [string](Get-ConfigValue $script:Config 'notifications.language' 'zh')
+}
+
+function Get-NotificationString {
+    # 通知文案的中英文取值表。托盘菜单与日志保持中文；只有弹出的通知按语言切换，
+    # 用于让周围看不懂英文的人无法一眼读懂通知内容。
+    param([string]$Key)
+    $english = ((Get-NotificationLanguage) -eq 'en')
+    switch ($Key) {
+        'TitleBase' { if ($english) { 'Auto Sync' } else { '自动同步' } }
+        'Suffix.success' { if ($english) { ': Success' } else { '：成功' } }
+        'Suffix.up-to-date' { if ($english) { ': Up to Date' } else { '：已是最新' } }
+        'Suffix.expected-failure' { if ($english) { ': Expected Failure' } else { '：预期失败' } }
+        'Suffix.failure' { if ($english) { ': Failed' } else { '：失败' } }
+        'Suffix.internal-error' { if ($english) { ': Internal Error' } else { '：内部错误' } }
+        'StatsSuffix' { if ($english) { '; synced {0} resources ({1} versions).' } else { '；同步了 {0} 个资源，共 {1} 个版本。' } }
+        'SummaryTitle' { if ($english) { 'Auto Sync: Run Summary' } else { '自动同步：运行汇总' } }
+        'SummaryText' {
+            if ($english) { '{0} runs since last notification: {1} succeeded, {2} up-to-date, {3} expected failures, {4} failed, {5} internal errors.' }
+            else { '自上次通知后共 {0} 次：成功 {1} 次，已是最新 {2} 次，预期失败 {3} 次，失败 {4} 次，内部错误 {5} 次。' }
+        }
+        'InternalAlertTitle' { if ($english) { 'Auto Sync: Internal Error' } else { '自动同步：内部错误' } }
+        'ExpectedFailureBody' {
+            if ($english) { 'GitHub is temporarily unreachable while the network is up (likely intermittent blocking). This round was skipped and will be retried soon.' }
+            else { '' }
+        }
+        'RestartAfterRun' { if ($english) { 'The tray will restart after the current sync finishes.' } else { '当前同步结束后重启托盘' } }
+        'ExitAfterRun' { if ($english) { 'The tray will exit after the current sync finishes.' } else { '当前同步结束后退出托盘' } }
+        default { '' }
+    }
+}
+
 function Show-Notification {
     param($Result)
     if ($script:NoTrayMode -or $null -eq $script:NotifyIcon) { return }
     $status = [string]$Result.status
     $mode = [string](Get-ConfigValue $script:Config 'notifications.mode' 'standard')
     $show = $false
-    $title = '自动同步'
+    $title = Get-NotificationString 'TitleBase'
     $text = [string]$Result.message
     $kind = 'Info'
     $resetCumulative = $false
@@ -995,24 +1046,33 @@ function Show-Notification {
         $show = [bool](Get-ConfigValue $script:Config ('notifications.standard.' + $status) $false)
         $resetCumulative = $show
         switch ($status) {
-            'success' { $title += '：成功' }
-            'up-to-date' { $title += '：已是最新' }
-            'failure' { $title += '：失败'; $kind = 'Warning' }
-            default { $title += '：内部错误'; $kind = 'Error' }
+            'success' { $title += (Get-NotificationString 'Suffix.success') }
+            'up-to-date' { $title += (Get-NotificationString 'Suffix.up-to-date') }
+            'expected-failure' { $title += (Get-NotificationString 'Suffix.expected-failure'); $kind = 'Warning' }
+            'failure' { $title += (Get-NotificationString 'Suffix.failure'); $kind = 'Warning' }
+            default { $title += (Get-NotificationString 'Suffix.internal-error'); $kind = 'Error' }
         }
-        if ($Result.stats) { $text += ('；同步了 {0} 个资源，共 {1} 个版本。' -f $Result.stats.resources, $Result.stats.versions) }
+        # 英文模式下，预期失败的正文是脚本生成的中文，直接换成整句英文；其余状态保留原始消息
+        # （多为 git/网络报错，本就偏英文），只把统计后缀换成英文。
+        if ($status -eq 'expected-failure' -and ((Get-NotificationLanguage) -eq 'en')) {
+            $englishBody = Get-NotificationString 'ExpectedFailureBody'
+            if ($englishBody) { $text = $englishBody }
+        }
+        if ($Result.stats) { $text += ((Get-NotificationString 'StatsSuffix') -f $Result.stats.resources, $Result.stats.versions) }
     }
     else {
         $every = [math]::Max(1, [int](Get-ConfigValue $script:Config 'notifications.cumulative.everyRuns' 7))
         $internalAlert = ($status -eq 'internal-error' -and [string](Get-ConfigValue $script:Config 'notifications.cumulative.internalErrorMode' 'always') -eq 'always')
         if ($internalAlert) {
-            [void](Send-TrayNotification '自动同步：内部错误' $text 'Error')
+            [void](Send-TrayNotification ((Get-NotificationString 'TitleBase') + (Get-NotificationString 'Suffix.internal-error')) $text 'Error')
         }
         if ($notification.pendingRuns -ge $every) {
             $show = $true
             $resetCumulative = $true
-            $title = '自动同步：运行汇总'
-            $text = '自上次通知后共 {0} 次：成功 {1} 次，已是最新 {2} 次，失败 {3} 次，内部错误 {4} 次。' -f $notification.pendingRuns, $notification.success, $notification.'up-to-date', $notification.failure, $notification.'internal-error'
+            $title = Get-NotificationString 'SummaryTitle'
+            $text = (Get-NotificationString 'SummaryText') -f `
+                $notification.pendingRuns, $notification.success, $notification.'up-to-date', `
+                $notification.'expected-failure', $notification.failure, $notification.'internal-error'
         }
     }
     Save-State
@@ -1086,7 +1146,7 @@ function Protect-Result {
     param($Result)
     if ($null -eq $Result) { throw '同步没有返回结构化结果' }
     $status = [string]$Result.status
-    if ($status -notin @('success', 'up-to-date', 'failure', 'internal-error')) { $status = 'internal-error' }
+    if ($status -notin @('success', 'up-to-date', 'expected-failure', 'failure', 'internal-error')) { $status = 'internal-error' }
     $safe = [ordered]@{
         status = $status
         startedAt = [string](Get-ConfigValue $Result 'startedAt' '')
@@ -1212,6 +1272,9 @@ function Finish-SyncRound {
         $key = [string]$result.status
         if ($null -eq $script:State.stats.PSObject.Properties[$key]) { $key = 'internal-error' }
         $script:State.stats.$key = [int]$script:State.stats.$key + 1
+        if ($null -eq $script:SessionStats.PSObject.Properties[$key]) { $key = 'internal-error' }
+        $script:SessionStats.$key = [int]$script:SessionStats.$key + 1
+        $script:SessionStats.runs = [int]$script:SessionStats.runs + 1
         $script:State.lastRun = $result
         Show-Notification $result
         Write-Log ('同步结束：' + $result.status + '；' + $result.message)
@@ -1227,7 +1290,14 @@ function Finish-SyncRound {
         $script:Running = $false
         if ($script:NoTrayMode) { $script:ExitRequested = $true }
         elseif (-not $script:Paused -and -not $script:ExitRequested) {
-            $script:NextRunAt = (Get-Date).AddMinutes([int](Get-ConfigValue $script:Config 'scheduler.intervalMinutes' 10))
+            # 预期失败（GH 被间歇性阻断）通常几分钟后就恢复：按配置用更短的重试间隔，
+            # 而不是干等完整同步间隔；设 0（关闭）或普通结果仍走正常间隔。
+            $interval = [int](Get-ConfigValue $script:Config 'scheduler.intervalMinutes' 10)
+            if ([string]$script:State.lastRun.status -eq 'expected-failure') {
+                $retryMinutes = [int](Get-ConfigValue $script:Config 'scheduler.expectedFailureRetryMinutes' 3)
+                if ($retryMinutes -gt 0) { $interval = $retryMinutes }
+            }
+            $script:NextRunAt = (Get-Date).AddMinutes($interval)
             $script:ScheduleTimer.Start()
         }
         Invoke-LogRetentionCleanup
@@ -1245,8 +1315,8 @@ function Request-Shutdown {
     $script:ExitRequested = $true
     $script:ScheduleTimer.Stop()
     if ($script:Running) {
-        $msg = if ($Restart) { '当前同步结束后重启托盘' } else { '当前同步结束后退出托盘' }
-        [void](Send-TrayNotification '自动同步' $msg 'Info')
+        $msg = if ($Restart) { Get-NotificationString 'RestartAfterRun' } else { Get-NotificationString 'ExitAfterRun' }
+        [void](Send-TrayNotification (Get-NotificationString 'TitleBase') $msg 'Info')
         return
     }
     if (-not $script:NoTrayMode) { [Windows.Forms.Application]::Exit() }

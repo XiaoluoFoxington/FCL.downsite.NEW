@@ -5,6 +5,10 @@
 // 不再只检查脚本能否解析——平铺、挪位、丢外层都会让测试失败。
 //
 // 只在 Windows 上运行；GHA 不跑本目录测试。
+//
+// 注意：带配置预览的菜单项文本是「设定XXX(预览值)…」格式（如「设定SSID(未设定)…」
+// 「设定间隔(10min)…」），预览值会随默认配置变化。这类项一律用前缀断言，
+// 只有开关/单选等固定文本才做精确 deepEqual。
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -56,6 +60,12 @@ function childrenOf(nodes, target, prefix = '') {
   return null;
 }
 
+/** 某个子菜单里是否存在以 prefix 开头的子项（用于带配置预览的项） */
+function hasChildStartingWith(nodes, target, prefix) {
+  const children = childrenOf(nodes, target);
+  return children !== null && children.some((t) => t.startsWith(prefix));
+}
+
 test('真实菜单树：顶层结构', { skip: SKIP }, () => {
   const tree = readMenuTree();
   const top = tree.filter((n) => n !== '---').map((n) => (typeof n === 'string' ? n : n.Text));
@@ -95,9 +105,24 @@ test('真实菜单树：准备阶段保留「无网时连指定WiFi」外层', {
   const prepare = childrenOf(tree, '配置/准备阶段');
   assert.deepEqual(prepare, ['无网时连指定WiFi'], '准备阶段下应只有这个外套子菜单');
 
-  assert.deepEqual(childrenOf(tree, '配置/准备阶段/无网时连指定WiFi'), [
-    '总开关', '设定SSID…', '设定密码…', '优先使用已保存密码', '不检查网络，总是连', '失败时跳过整次',
-  ]);
+  const wifi = childrenOf(tree, '配置/准备阶段/无网时连指定WiFi');
+  assert.ok(wifi.includes('总开关'), 'WiFi 设置缺「总开关」');
+  assert.ok(hasChildStartingWith(tree, '配置/准备阶段/无网时连指定WiFi', '设定SSID'), '缺「设定SSID」');
+  assert.ok(hasChildStartingWith(tree, '配置/准备阶段/无网时连指定WiFi', '设定密码'), '缺「设定密码」');
+  assert.ok(wifi.includes('优先使用已保存密码'), '缺「优先使用已保存密码」');
+  assert.ok(wifi.includes('不检查网络，总是连'), '缺「不检查网络，总是连」');
+  assert.ok(wifi.includes('失败时跳过整次'), '缺「失败时跳过整次」');
+});
+
+test('真实菜单树：GH可达性检查独立成组', { skip: SKIP }, () => {
+  const tree = readMenuTree();
+  const all = flatten(tree);
+
+  // GH 检查是独立于「准备阶段」的顶层子菜单，且排在 pull 阶段之前
+  assert.ok(all.includes('配置/GH可达性检查'), '缺少「GH可达性检查」子菜单');
+  assert.ok(all.includes('配置/GH可达性检查/总开关'), 'GH检查缺「总开关」');
+  assert.ok(hasChildStartingWith(tree, '配置/GH可达性检查', '设定尝试次数'), 'GH检查缺「设定尝试次数」');
+  assert.ok(hasChildStartingWith(tree, '配置/GH可达性检查', '设定尝试间隔'), 'GH检查缺「设定尝试间隔」');
 });
 
 test('真实菜单树：各阶段与结束阶段的层级', { skip: SKIP }, () => {
@@ -108,19 +133,21 @@ test('真实菜单树：各阶段与结束阶段的层级', { skip: SKIP }, () =
   assert.ok(all.includes('配置/pull阶段'), 'pull 阶段标题应为「pull阶段」');
   assert.ok(all.includes('配置/pull阶段/变基模式/rebase'));
   assert.ok(all.includes('配置/pull阶段/变基模式/ff-only'));
-  assert.ok(all.includes('配置/sync阶段/设定H1111_SESSION…'));
-  assert.ok(all.includes('配置/sync阶段/设定GH_TOKEN…'));
+  assert.ok(hasChildStartingWith(tree, '配置/sync阶段', '设定H1111_SESSION'));
+  assert.ok(hasChildStartingWith(tree, '配置/sync阶段', '设定GH_TOKEN'));
   assert.ok(all.includes('配置/commit阶段/git身份/GHA'));
-  assert.ok(all.includes('配置/commit阶段/git身份/设定自定义邮箱…'));
-  assert.ok(all.includes('配置/push阶段/设定PUSH_TOKEN…'));
+  assert.ok(hasChildStartingWith(tree, '配置/commit阶段/git身份', '设定自定义邮箱'));
+  assert.ok(hasChildStartingWith(tree, '配置/push阶段', '设定PUSH_TOKEN'));
 
   assert.deepEqual(childrenOf(tree, '配置/结束阶段/断开指定WiFi'), ['同步后断开指定WiFi', '失败时也断开', '并忘记']);
-  assert.deepEqual(childrenOf(tree, '配置/结束阶段/通知/标准模式设置'), ['成功', '已是最新', '失败', '内部错误']);
+  assert.deepEqual(childrenOf(tree, '配置/结束阶段/通知/标准模式设置'), ['成功', '已是最新', '预期失败', '失败', '内部错误']);
   assert.deepEqual(childrenOf(tree, '配置/结束阶段/通知/累积模式设置/内部错误处理'), ['总是弹出', '不弹出']);
+  assert.deepEqual(childrenOf(tree, '配置/结束阶段/通知/通知语言'), ['中文', 'English']);
 
-  assert.ok(all.includes('配置/杂项/设定日志保留天数…'));
-  assert.ok(all.includes('配置/杂项/设定锁定密码…'));
-  assert.ok(all.includes('配置/设定间隔(min)…'));
+  assert.ok(hasChildStartingWith(tree, '配置/杂项', '设定日志保留天数'));
+  assert.ok(hasChildStartingWith(tree, '配置/杂项', '设定锁定密码'));
+  assert.ok(hasChildStartingWith(tree, '配置', '设定间隔'));
+  assert.ok(hasChildStartingWith(tree, '配置', '设定预期失败重试'));
 });
 
 test('真实菜单树：首次启动不显示上次同步信息', { skip: SKIP }, () => {

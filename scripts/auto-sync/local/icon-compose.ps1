@@ -7,7 +7,7 @@
     由 tray.ps1 在状态变化时以子进程方式调用：
 
         powershell -NoProfile -ExecutionPolicy Bypass -File icon-compose.ps1 `
-            -Base <底图路径> -Badge <running|paused|success|up-to-date|failure|internal-error|none> `
+            -Base <底图路径> -Badge <running|paused|success|up-to-date|expected-failure|failure|internal-error|none> `
             -OutDir <输出目录> [-Sizes 16,20,24,32,40,48,64]
 
     约定：
@@ -26,7 +26,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Base,
 
-    [ValidateSet('running', 'paused', 'success', 'up-to-date', 'failure', 'internal-error', 'none')]
+    [ValidateSet('running', 'paused', 'success', 'up-to-date', 'expected-failure', 'failure', 'internal-error', 'none')]
     [string]$Badge = 'none',
 
     [Parameter(Mandatory = $true)]
@@ -145,14 +145,17 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
     if ([string]::IsNullOrEmpty($BadgeName) -or $BadgeName -eq 'none') { return }
     if ($Scale -lt 1) { $Scale = 1 }
 
-    # 归一化：success→对勾，up-to-date→实心圆，failure/internal-error→叉
+    # 归一化：success→对勾，up-to-date→实心圆，expected-failure→绿叉，failure/internal-error→红叉
     $kind = switch ($BadgeName) {
         'success' { 'check' }
         'up-to-date' { 'dot' }
+        'expected-failure' { 'cross' }
         'failure' { 'cross' }
         'internal-error' { 'cross' }
         default { $BadgeName }
     }
+    # 同样是「叉」，预期失败用绿色（环境问题、预期之内），普通失败用红色。
+    $crossColor = if ($BadgeName -eq 'expected-failure') { 'green' } else { 'red' }
 
     # 画布坐标：角标占位随画布放大（$CanvasSize = 目标尺寸 × 4）
     $canvasSize = $TargetSize * $Scale
@@ -345,7 +348,8 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
                 $Graphics.DrawLines($outlinePen, $points)
             }
             'cross' {
-                # 红色叉：两条描边笔画，挖空按两条笔画各自加宽；外接框贴右下角
+                # 叉：两条描边笔画，挖空按两条笔画各自加宽；外接框贴右下角。
+                # failure/internal-error = 红叉，expected-failure = 绿叉。
                 $boxT = [math]::Max(4, [int][math]::Round([double]$TargetSize * 0.48))
                 $sw = [math]::Max(1.5, [double]$TargetSize * 0.09) * $Scale
 
@@ -359,6 +363,9 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
                 $c = New-PointF $cx1 $cy0
                 $d = New-PointF $cx0 $cy1
 
+                $strokeColor = if ($crossColor -eq 'green') { $green } else { $red }
+                $strokeOutline = if ($crossColor -eq 'green') { $greenOutline } else { $redOutline }
+
                 $clearPen = New-RoundedPen ([System.Drawing.Color]::Transparent) ($sw + 2.0 * $pad)
                 $Graphics.CompositingMode = $clearMode
                 $Graphics.DrawLine($clearPen, $a, $b)
@@ -370,11 +377,11 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
                 $Graphics.DrawLine($edgeStrokePen, $a, $b)
                 $Graphics.DrawLine($edgeStrokePen, $c, $d)
 
-                $strokePen = New-RoundedPen $red $sw
+                $strokePen = New-RoundedPen $strokeColor $sw
                 $Graphics.DrawLine($strokePen, $a, $b)
                 $Graphics.DrawLine($strokePen, $c, $d)
 
-                $outlinePen = New-RoundedPen $redOutline $outlinePx
+                $outlinePen = New-RoundedPen $strokeOutline $outlinePx
                 $Graphics.DrawLine($outlinePen, $a, $b)
                 $Graphics.DrawLine($outlinePen, $c, $d)
             }

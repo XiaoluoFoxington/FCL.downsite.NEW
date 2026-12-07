@@ -206,6 +206,7 @@ fdn-autosync-tray
     开机自启（勾选）
     托盘外观 > 图标 > 选择图片… / 重置
     启动后同步一次（勾选）
+    设定Node.js路径(自动)…
   准备阶段 >
     无网时连指定WiFi >
       总开关（勾选）
@@ -214,19 +215,29 @@ fdn-autosync-tray
       优先使用已保存密码（勾选）
       不检查网络，总是连（勾选）
       失败时跳过整次（勾选）
+  GH可达性检查 >
+    总开关（勾选）
+    设定尝试次数(3次)…
+    设定尝试间隔(5秒)…
   pull阶段 >
     跳过此阶段（勾选）
     变基模式 > rebase / ff-only
-  sync阶段 > 设定H1111_SESSION… / 设定GH_TOKEN…
+    设定超时(10min)…
+  sync阶段 > 跳过此阶段 / 设定H1111_SESSION… / 设定GH_TOKEN… / 设定超时…
   commit阶段 >
     跳过此阶段（勾选）
     git身份 > GHA / 默认 / 自定义 / 设定自定义用户名… / 设定自定义邮箱…
-  push阶段 > 跳过此阶段 / 有未提交改动时跳过此阶段 / 设定PUSH_TOKEN…
+  push阶段 > 跳过此阶段 / 有未提交改动时跳过此阶段 / 设定PUSH_TOKEN… / 设定超时…
   结束阶段 >
     断开指定WiFi > 无论是否成功，断开指定WiFi / 并忘记
-    通知 > 标准模式 / 标准模式设置（成功/已是最新/失败/内部错误）/ 累积模式 / 累积模式设置（设定次数… / 内部错误处理 > 总是弹出 / 不弹出）
-  设定间隔(min)…
-  杂项 > 设定日志保留天数… / 设定锁定密码…
+    通知 >
+      标准模式 / 标准模式设置（成功 / 已是最新 / 预期失败 / 失败 / 内部错误）
+      累积模式 / 累积模式设置（设定次数… / 内部错误处理 > 总是弹出 / 不弹出）
+      通知语言 > 中文 / English
+  设定间隔(10min)…
+  设定预期失败重试(3min)…
+  唤醒后补跑（勾选）
+  杂项 > 设定日志保留天数(90天)… / 设定锁定密码…
 ────────────
 重启
 退出
@@ -239,15 +250,14 @@ fdn-autosync-tray
 锁定**不隐藏状态、不影响定时同步、不影响图标角标**，只是把「改配置/暂停/重启/退出/开目录」等操作挡住；
 锁定权限由宿主隐藏菜单项保证（旧 Node 常驻协议已不再是运行路径）。
 
-「查看详细状态」是**只读**窗口（只有「关闭」按钮）：当前状态与阶段、运行次数、上次开始/结束/耗时、上次结果与简短错误、
-各结果累计次数、下次同步时间（暂停时如实显示「未安排（已暂停）」），且**不含任何 Token / Cookie / 密码**。
+「查看详细状态」是**只读**子菜单：三行统计（**累计** / **自此次启动** / **自上次通知**——「自此次启动」只统计当前托盘进程，重启后从零开始）+ 上次消息、耗时、同步量与最近一轮各阶段结论，**不含任何 Token / Cookie / 密码**。
 
 ### 图标与角标
 
 底图与角标分开处理：底图来自 `local/assets/default.ico` 或你在设置窗口选的图片（会**复制**到 `local/assets/`，
 不依赖原始路径）；角标画在右下角、约底图 50%，**沿角标实际轮廓挖透明**（不是挖方块），带抗锯齿。
 
-角标优先级：**同步中**（白色右三角）＞ **已暂停**（白色 ‖）＞ **最近结果**（成功=绿勾 / 已是最新=绿点 / 失败或内部错误=红叉）＞ 无。
+角标优先级：**同步中**（白色右三角）＞ **已暂停**（白色 ‖）＞ **最近结果**（成功=绿勾 / 已是最新=绿点 / **预期失败=绿叉** / 失败或内部错误=红叉）＞ 无。
 合成结果按「底图哈希 + 角标 + 尺寸集合」缓存在 `local/cache/icons/`，状态变化时直接复用缓存；
 输出 16/20/24/32/40/48/64 多尺寸 ICO（传统 32bpp DIB 条目，.NET 的 `Icon` 可直接读）。
 
@@ -261,10 +271,11 @@ fdn-autosync-tray
   "version": 1,
   "runtime": { "nodePath": "", "syncTimeoutMinutes": 120, "pullTimeoutMinutes": 10, "pushTimeoutMinutes": 5 },
   "startup": { "enabled": false, "runOnStart": true },
-  "scheduler": { "intervalMinutes": 10, "catchUpOnWake": true },
+  "scheduler": { "intervalMinutes": 10, "catchUpOnWake": true, "expectedFailureRetryMinutes": 3 },
   "wifi": { "enabled": false, "ssid": "", "password": "", "useSavedFirst": true, "alwaysConnect": false,
             "skipOnFailure": true, "disconnectAfter": false, "disconnectEvenOnFailure": true, "forgetOnDisconnect": false },
   "stages": {
+    "check":  { "enabled": true, "attempts": 3, "waitSeconds": 5 },
     "pull":   { "enabled": true, "strategy": "rebase" },
     "sync":   { "enabled": true },
     "commit": { "enabled": true, "identityMode": "gha", "userName": "", "userEmail": "" },
@@ -273,7 +284,8 @@ fdn-autosync-tray
   "credentials": { "H1111_SESSION": "", "H1111_USER": "", "H1111_PASSWORD": "", "GH_TOKEN": "", "PUSH_TOKEN": "" },
   "notifications": {
     "mode": "standard",
-    "standard": { "success": true, "up-to-date": false, "failure": true, "internal-error": true },
+    "language": "zh",
+    "standard": { "success": true, "up-to-date": false, "expected-failure": true, "failure": true, "internal-error": true },
     "cumulative": { "everyRuns": 7, "internalErrorMode": "always" }
   },
   "appearance": { "iconPath": null },
@@ -290,8 +302,10 @@ fdn-autosync-tray
 | startup | `enabled` | `false` | 开机自启动（**真实状态以 Startup 文件夹里的快捷方式为准**） |
 | startup | `runOnStart` | `true` | 托盘启动后是否立即同步一次 |
 | scheduler | `intervalMinutes` | `10` | **本轮结束后等待**的分钟数（12:00 开始、12:01 结束、间隔 10 → 下一轮 12:11） |
+| scheduler | `expectedFailureRetryMinutes` | `3` | **预期失败**后提前重试的分钟数（GH 被墙通常几分钟就恢复）；`0` = 关闭，按正常间隔等 |
 | scheduler | `catchUpOnWake` | `true` | 休眠唤醒后发现错过计划时**最多补跑一轮**（不连续补） |
 | wifi | `enabled` 等 | 关 | WiFi 管理总开关与策略，见下文「同步前联网」 |
+| stages.check | `enabled` / `attempts` / `waitSeconds` | 开 / `3` / `5` | **部署阶段最开始**的 GitHub 可达性检查：探测 `github.com:443` 的 TCP + HTTPS；有网但 GH 不可达 → 本轮记为「预期失败」并跳过 pull/sync/commit/push；无网 → 普通失败。重试 `attempts` 次、每次间隔 `waitSeconds` 秒 |
 | stages.pull | `enabled` / `strategy` | 开 / `rebase` | 是否同步前拉取、策略 `rebase` 或 `ff-only` |
 | stages.sync | `enabled` | 开 | 是否执行 `sync.mjs`（关掉 = 只跑 Git 阶段，调试用） |
 | stages.commit | `enabled` / `identityMode` / `userName` / `userEmail` | 开 / `gha` | 身份：`gha` = `github-actions[bot]`（与 GHA 一致）/ `default` = 本机 git 配置 / `custom` = 下面两项（只作用于本仓库提交，不写 `--global`） |
@@ -302,7 +316,8 @@ fdn-autosync-tray
 | credentials | `GH_TOKEN` | `""` | GitHub 只读 token（把 API 限额从 60 次/时提到 5000 次/时） |
 | credentials | `PUSH_TOKEN` | `""` | 仅用于 `git pull/push` 鉴权；留空 = 沿用本机 git 凭据 |
 | notifications | `mode` | `standard` | `standard` 每次按勾选项通知 / `cumulative` 每 N 次汇总一次 |
-| notifications | `standard.*` | 成功/失败/内部错误开，已是最新关 | 四类结果各自是否通知 |
+| notifications | `language` | `zh` | 通知文案语言：`zh` 中文 / `en` English（只影响弹出的通知；托盘菜单与日志始终中文）。预期失败在英文模式下整条通知都是英文 |
+| notifications | `standard.*` | 成功/预期失败/失败/内部错误开，已是最新关 | 五类结果各自是否通知 |
 | notifications | `cumulative.everyRuns` / `internalErrorMode` | `7` / `always` | 汇总周期；内部错误是否始终单独提示 |
 | appearance | `iconPath` | `null` | 自定义底图（相对 `local/` 的路径，如 `assets/user-icon.png`）；`null` = 默认 |
 | logging | `retentionDays` | `90` | 日志保留天数，`0` = 永久保留（只清理本程序自己的日志） |
@@ -315,7 +330,8 @@ fdn-autosync-tray
 ### 六个阶段与结果判定
 
 ```text
-Prepare（检查网络，必要时连 WiFi）
+Prepare（检查工作区，必要时连 WiFi）
+  → Check（GitHub 可达性检查，部署阶段最开始：有网但 GH 被墙 → 预期失败，提前收工）
   → Pull（fetch + rebase/ff-only，工作区脏则跳过，不覆盖你的改动）
   → Sync（调用 sync.mjs 本体：探测 → 登录 → 离线下载 → 直链 → 写 data/down JSON）
   → Commit（逐软件提交 data/down/<id>，不碰其它文件）
@@ -323,12 +339,35 @@ Prepare（检查网络，必要时连 WiFi）
   → Finish（按配置断开 / 忘记 WiFi，**无论成败都会执行**）
 ```
 
-结果只有四类，**只看结构化结果，不解析日志猜**：
+结果只有五类，**只看结构化结果，不解析日志猜**：
 
 - `success`：有新内容/新版本，且本轮提交或推送成功
 - `up-to-date`：检查成功但没有需要更新的内容
-- `failure`：网络 / 远端 / 网盘 API / Git 等普通业务失败（含用户取消，取消绝不记成成功）
+- `expected-failure`：**预期失败**——GH 可达性检查发现 GitHub 不可达但网络连接正常
+  （GFW 间歇性阻断，是环境问题不是故障；托盘绿叉，可按 `expectedFailureRetryMinutes` 提前重试）
+- `failure`：网络 / 远端 / 网盘 API / Git 等普通业务失败（含无网时 GH 不可达、用户取消，取消绝不记成成功）
 - `internal-error`：程序自身异常、配置或状态损坏、关键依赖缺失
+
+### 同步前联网
+
+「无网时连指定WiFi」的连接顺序：
+
+1. 已有网络连接且不是「不检查网络，总是连」时直接跳过；
+2. 「优先使用已保存密码」开启时先用 **Windows 已保存的配置**连接（`netsh wlan connect`）；
+3. 没有保存的配置或连不上，才用设定的密码创建**临时配置**连一次。
+
+临时配置的几个要点：
+
+- 配置名固定为 `fdn-autosync-<随机串>`（与 SSID 无关），**本轮结束即删**（失败也删，进程被杀残留的会在下一轮开头清掉）。
+  「并忘记」只影响用户自己保存的配置，与临时配置无关
+- Windows 的 WiFi 列表显示的是**配置名而非 SSID**，所以连接期间列表里会把目标网络显示成 `fdn-autosync-…`；
+  正常情况下本轮结束、临时配置删除后就恢复显示 SSID。若删除后名字仍未恢复，是系统界面的显示缓存，
+  手动忘记一次即可；若 `netsh wlan show profiles` 里长期存在 `fdn-autosync-…`，说明删除失败了，查 run.log 里的「结束阶段」告警
+- 临时配置的加密方式硬编码为 **WPA2-Personal（WPA2PSK + AES）**；WPA3/开放网络/802.1X 企业网暂不支持（改配置需改 round.ps1 的 profile XML）
+
+「有没有网」的判据：依次探测 `223.5.5.5:53` / `119.29.29.29:53` / `www.baidu.com:443`，任一连通即算有网。
+**不拿 GitHub 判断有网**——GFW 间歇性阻断时 GH 的 TCP 也会失败，用它会误判成「没网」而错误触发 WiFi 重连。
+GitHub 是否可达由 Check 阶段单独探测（TCP + HTTPS 双重验证，防「TCP 通但 TLS 被 RST」的假可达）。
 
 ### 行为与注意
 
@@ -343,12 +382,17 @@ Prepare（检查网络，必要时连 WiFi）
 - 提交消息格式与 GHA 一致（`[GHA] 新增：内容：数据源：资源id-<id>：<版本列表>呜~`），正文说明本轮资源与时间
 - **暂停**只取消下一轮定时器，不会打断正在跑的同步；暂停期间仍可「立即同步」，跑完仍不排下一轮。
   同步中再次点「立即同步」会被拒绝（不会起第二个任务）
-- **通知**：标准模式下按四类结果勾选项弹 Toast（Windows 原生，失败退化为气泡）；累积模式每 N 次发一条汇总。
-  **通知发送成功才清零累积计数**，发送失败不改同步结果
+- **通知**：标准模式下按五类结果勾选项弹 Toast（Windows 原生，失败退化为气泡）；累积模式每 N 次发一条汇总。
+  **通知发送成功才清零累积计数**，发送失败不改同步结果。
+  通知文案支持**中英切换**（`通知 > 通知语言`）：英文模式下标题、统计与「预期失败」正文全是英文，
+  其余状态的正文仍会带原始报错消息（多为 git/网络输出的英文，个别脚本生成的中文提示会保留）
 - **锁定**只限制 UI 操作，不是系统级安全边界（能读文件/结束进程的人照样能绕过）；**锁定后仍能看状态、
   仍能立即同步、仍能解锁、仍能开日志文件夹**，但不能改配置/暂停/重启/退出/开项目目录
-- 日志：`local/logs/<yyyy>/<MM>/<dd>/run.log`（业务）、同目录 `tray.log`（宿主 + 子进程 stderr）；
-  行格式 `[时间] [级别] [模块] 消息`，写入前统一脱敏（凭据、`ghp_...`、`Bearer ...`、`cloudreve-session` 一律变 `***`）
+- 日志：`local/logs/<yyyy>/<MM>/<dd>/run.log`（业务，所有轮共用）、同目录 `tray.log`（宿主 + 子进程 stderr），
+  以及**每轮一个的独立运行日志** `run-<轮次>-<时刻>.log`（本轮的阶段开关、GH 探测细节、
+  **sync.mjs 的完整 stdout/stderr 原文**——此前 stdout 直接丢弃，事后无法追查；每行写入前仍会脱敏）。
+  行格式 `[时间] [级别] [模块] 消息`，凭据、`ghp_...`、`Bearer ...`、`cloudreve-session` 一律变 `***`；
+  按天目录存放，随「日志保留天数」一起清理
 - 状态：`local/state.json`（少量必要数据：锁定/暂停/运行次数/上次结果/下次时间/累计统计），原子保存，损坏会备份并恢复默认
 - 开机自启：菜单勾选或执行
   `powershell -ExecutionPolicy Bypass -File scripts\auto-sync\local\tray.ps1 -Install`（取消用 `-Uninstall`）。
