@@ -59,6 +59,7 @@ $script:ContextMenu = $null
 $script:CurrentIcon = $null
 $script:ExitRequested = $false
 $script:RestartRequested = $false
+$script:WakeCatchUp = $false
 $script:RunNumber = 0
 $script:InstanceMutex = $null
 $script:InstanceMutexOwned = $false
@@ -1083,6 +1084,7 @@ function Show-Notification {
             $notification.pendingRuns = 0
             $notification.success = 0
             $notification.'up-to-date' = 0
+            $notification.'expected-failure' = 0
             $notification.failure = 0
             $notification.'internal-error' = 0
             Save-State
@@ -1255,6 +1257,11 @@ function Start-SyncRound {
         $script:RunAsync = $null
         $script:Running = $false
         if ($script:NoTrayMode) { $script:ExitRequested = $true }
+        elseif (-not $script:Paused) {
+            # 启动失败也必须重新排程，否则定时器已停、NextRunAt 为空，自动同步会永久停摆。
+            $script:NextRunAt = (Get-Date).AddMinutes([int](Get-ConfigValue $script:Config 'scheduler.intervalMinutes' 10))
+            $script:ScheduleTimer.Start()
+        }
         Write-Log ('无法启动同步 runspace：' + $_.Exception.Message) 'ERROR'
         Show-ErrorMessage ('无法启动同步：' + $_.Exception.Message)
         try { Build-TrayMenu; Update-TrayIcon } catch { }
@@ -1374,7 +1381,18 @@ function Initialize-Tray {
     $script:ScheduleTimer = New-Object Windows.Forms.Timer
     $script:ScheduleTimer.Interval = 5000
     $script:ScheduleTimer.Add_Tick({
-        if ($null -ne $script:NextRunAt -and (Get-Date) -ge [datetime]$script:NextRunAt -and -not $script:Running) {
+        if ($script:Running -or $script:Paused) { return }
+        # WakeCatchUp 由后台线程的唤醒监听置位，只能在这里（UI 线程）消费：
+        # $true = 补跑；'reschedule' = 不补跑，从唤醒时刻重新排一个完整间隔。
+        if ($script:WakeCatchUp -eq 'reschedule') {
+            $script:WakeCatchUp = $false
+            $script:NextRunAt = (Get-Date).AddMinutes([int](Get-ConfigValue $script:Config 'scheduler.intervalMinutes' 10))
+            Save-State
+            return
+        }
+        if ($script:WakeCatchUp -or ($null -ne $script:NextRunAt -and (Get-Date) -ge [datetime]$script:NextRunAt)) {
+            if ($script:WakeCatchUp) { Write-Log '系统唤醒且已错过计划时间，立即补跑一轮' }
+            $script:WakeCatchUp = $false
             $script:ScheduleTimer.Stop()
             Start-SyncRound
         }
@@ -1402,17 +1420,10 @@ function Initialize-Tray {
             param($sender, $e)
             if ($e.Mode -ne [Microsoft.Win32.PowerModes]::Resume) { return }
             if ($script:Paused -or $script:Running -or $script:ExitRequested) { return }
-            if (-not [bool](Get-ConfigValue $script:Config 'scheduler.catchUpOnWake' $true)) {
-                $script:NextRunAt = (Get-Date).AddMinutes([int](Get-ConfigValue $script:Config 'scheduler.intervalMinutes' 10))
-                if ($null -ne $script:ScheduleTimer) { $script:ScheduleTimer.Start() }
-                Save-State
-                return
-            }
-            if ($null -ne $script:NextRunAt -and (Get-Date) -ge [datetime]$script:NextRunAt) {
-                Write-Log '系统唤醒且已错过计划时间，立即补跑一轮'
-                if ($null -ne $script:ScheduleTimer) { $script:ScheduleTimer.Stop() }
-                Start-SyncRound
-            }
+            # SystemEvents 在后台线程触发，绝不能在这里直接碰 WinForms Timer / 菜单 / 图标；
+            # 只置标记，由 UI 线程的 ScheduleTimer tick（最多 5 秒内）统一处理。
+            $script:WakeCatchUp = [bool](Get-ConfigValue $script:Config 'scheduler.catchUpOnWake' $true)
+            if (-not $script:WakeCatchUp) { $script:WakeCatchUp = 'reschedule' }
         }
         [Microsoft.Win32.SystemEvents]::add_PowerModeChanged($script:PowerModeHandler)
         $script:PowerModeSubscribed = $true

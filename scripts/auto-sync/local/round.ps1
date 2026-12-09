@@ -310,6 +310,14 @@ function Test-GitHubReachable {
     }
 }
 
+function Test-TransientNetworkFailureMessage {
+    # 判断 git 报错是否属于「网络传输层」失败（被 RST / DNS / 超时等）。
+    # 只用于把「有网时的偶发网络失败」归类为预期失败；认证、合并冲突等错误绝不误判。
+    param([string]$Message)
+    if ([string]::IsNullOrEmpty($Message)) { return $false }
+    return ($Message -match '(?i)unable to access|recv failure|connection was reset|connection refused|could not resolve host|timed out|ssl(_| )?(read|write|connect)? ?error|network')
+}
+
 function Get-SavedWifiProfileName {
     param([string]$Ssid)
     $command = Get-Command netsh.exe -ErrorAction Stop
@@ -766,13 +774,35 @@ function Invoke-AutoSyncRound {
                     $target = Get-UpstreamInfo
                     $token = Get-PushTokenForUpstream $target
                     $pullTimeout = [math]::Max(1, [int](Get-ConfigPathValue $script:RoundConfig 'runtime.pullTimeoutMinutes' 10)) * 60000
-                    $null = Invoke-GitRound @('fetch', $target.Remote) $token $pullTimeout
+                    # check 探测通过 ≠ git 传输也能走通：GFW 间歇性阻断下，探测成功几十秒后
+                    # git 实际传输时才被 RST 很常见。所以 fetch/pull 自身也按 check 的重试参数
+                    # 多试几次；非网络类错误（认证、冲突等）不做无谓重试，直接失败。
+                    $pullAttempts = [math]::Max(1, [int](Get-ConfigPathValue $script:RoundConfig 'stages.check.attempts' 3))
+                    $pullWaitSeconds = [math]::Max(0, [int](Get-ConfigPathValue $script:RoundConfig 'stages.check.waitSeconds' 5))
                     $strategy = [string](Get-ConfigPathValue $script:RoundConfig 'stages.pull.strategy' 'rebase')
                     if ($strategy -eq 'ff-only') { $pullArg = '--ff-only' } else { $pullArg = '--rebase' }
-                    $null = Invoke-GitRound @('pull', $pullArg, $target.Remote, $target.Branch) $token $pullTimeout
+                    for ($pullAttempt = 1; $pullAttempt -le $pullAttempts; $pullAttempt++) {
+                        try {
+                            $null = Invoke-GitRound @('fetch', $target.Remote) $token $pullTimeout
+                            $null = Invoke-GitRound @('pull', $pullArg, $target.Remote, $target.Branch) $token $pullTimeout
+                            break
+                        }
+                        catch {
+                            if ($pullAttempt -ge $pullAttempts) { throw }
+                            if (-not (Test-TransientNetworkFailureMessage $_.Exception.Message)) { throw }
+                            Write-RoundLog ('[pull] 第 ' + $pullAttempt + '/' + $pullAttempts + ' 次尝试失败，' + $pullWaitSeconds + ' 秒后重试：' + $_.Exception.Message) 'WARN'
+                            if ($pullWaitSeconds -gt 0) { Start-Sleep -Seconds $pullWaitSeconds }
+                        }
+                    }
                     & $mark 'pull' 'ok' ('Pull 完成（' + $strategy + '）')
                 }
-                catch { $failed = $true; $skipRest = $true; $result.message = $_.Exception.Message; & $mark 'pull' 'failed' $result.message }
+                catch {
+                    $failed = $true; $skipRest = $true; $result.message = $_.Exception.Message
+                    # 重试后仍是网络层失败且网络在线：与 check 阶段的「间歇性阻断」同源，
+                    # 归类为预期失败，让托盘按更短的重试间隔尽快再来一轮。
+                    if ((Test-TransientNetworkFailureMessage $result.message) -and (Test-NetworkAvailable)) { $expectedFailure = $true }
+                    & $mark 'pull' 'failed' $result.message
+                }
             }
             else { & $mark 'pull' 'skipped' 'Pull 阶段已关闭' }
         }
@@ -830,7 +860,12 @@ function Invoke-AutoSyncRound {
                         & $mark 'push' 'ok' ('已推送 ' + $aheadBefore + ' 个提交')
                     }
                 }
-                catch { $failed = $true; $result.message = $_.Exception.Message; & $mark 'push' 'failed' $result.message }
+                catch {
+                    $failed = $true; $result.message = $_.Exception.Message
+                    # 网络层失败且在线时按预期失败处理：本地提交仍保留，短间隔后自动补推。
+                    if ((Test-TransientNetworkFailureMessage $result.message) -and (Test-NetworkAvailable)) { $expectedFailure = $true }
+                    & $mark 'push' 'failed' $result.message
+                }
             }
         }
     }
