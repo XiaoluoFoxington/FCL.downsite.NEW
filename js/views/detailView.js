@@ -175,6 +175,7 @@ function createIcon(basic) {
   const iconSize = Number(readPreference('fdn-detail-icon-size', '64'));
   return createIconElement({
     icon: basic.icon,
+    iconDark: basic.iconDark,
     name: basic.name,
     size: iconSize,
     imgClassName: 'xf-detail-icon',

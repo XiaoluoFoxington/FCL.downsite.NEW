@@ -6,6 +6,8 @@
  * - SVG 图标（以 .svg 结尾）异步拉取后作为**内联 SVG** 注入 DOM，
  *   使其 fill 可直接继承页面 currentColor，从而实时跟随主题的强调色
  *   （父容器加 mdui-text-color-theme-accent），背景保持透明。
+ * - 条目可选提供 `iconDark`（深色版 SVG 地址）：同时提供明暗两版时，
+ *   按 <html data-xf-theme> 渲染对应版本，并在主题切换时原地重渲染。
  *
  * 内联 SVG 属于远程内容，注入前经 sanitizeSvg 白名单净化，禁止脚本与外部引用。
  */
@@ -73,48 +75,47 @@ function parseSvg(text) {
 }
 
 /**
- * 创建图标元素。
- *
- * 非 SVG：同步返回 <img>，与旧行为完全一致。
- * SVG：同步返回一个占位 <span> 包裹层，内部异步填入内联 SVG；
- *      失败时在包裹层内回退为 <img> 指向原始地址，保证不破坏页面。
- *
- * @param {{icon?: string, name?: string, size?: number, className?: string, imgClassName?: string}} options
- * @returns {HTMLElement} 图标元素（<img> 或 <span> 包裹层）
+ * 读取 <html data-xf-theme> 的最终解析主题（由 domain/theme.js 维护）。
+ * @returns {'light'|'dark'}
  */
-export function createIconElement({ icon, name = '', size = 24, className = '', imgClassName = '' } = {}) {
-  const src = icon || '/media/img/picMissing.webp';
+function resolvedTheme() {
+  return document.documentElement.dataset.xfTheme === 'dark' ? 'dark' : 'light';
+}
 
-  if (!isSvgIcon(src)) {
-    const img = document.createElement('img');
-    img.src = src;
-    img.alt = name;
-    img.width = size;
-    img.height = size;
-    img.loading = 'lazy';
-    if (imgClassName) img.className = imgClassName;
-    if (className) img.className = (img.className ? img.className + ' ' : '') + className;
-    return img;
-  }
+// 主题切换监听：单例 MutationObserver，切主题时刷新所有双源内联图标。
+// 不在单个图标上挂监听，避免元素随列表重渲染被替换后监听器泄漏。
+let themeWatcher = null;
+function ensureThemeWatcher() {
+  if (themeWatcher || typeof MutationObserver === 'undefined') return;
+  themeWatcher = new MutationObserver(() => {
+    document.querySelectorAll('.xf-icon-svg[data-icon-light]').forEach((wrapper) => {
+      renderIconSvg(wrapper);
+    });
+  });
+  // 只盯最终解析主题这一个属性，任何设置项变更最终都会落到这里。
+  themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-xf-theme'] });
+}
 
-  // SVG 包裹层：承载尺寸与强调色（currentColor 由这里的文字色决定），背景透明。
-  const wrapper = document.createElement('span');
-  wrapper.className = 'xf-icon-svg mdui-text-color-theme-accent';
-  if (className) wrapper.className += ' ' + className;
-  wrapper.style.width = `${size}px`;
-  wrapper.style.height = `${size}px`;
-  wrapper.setAttribute('role', 'img');
-  wrapper.setAttribute('aria-label', name);
+/**
+ * 按当前主题拉取并注入对应的 SVG；失败时回退为 <img>。
+ * 明暗两源都存在时按 resolvedTheme() 取址，否则恒用浅色源。
+ * @param {HTMLElement} wrapper .xf-icon-svg 包裹层（携带 data-icon-light / data-icon-dark）
+ */
+function renderIconSvg(wrapper) {
+  const lightSrc = wrapper.dataset.iconLight || '';
+  const darkSrc = wrapper.dataset.iconDark || lightSrc;
+  const src = resolvedTheme() === 'dark' ? darkSrc : lightSrc;
+  if (!src) return;
 
-  // 异步拉取并注入；首屏先渲染回退位图，避免空白闪烁与布局抖动。
   const fallback = () => {
     const img = document.createElement('img');
     img.src = src;
-    img.alt = name;
+    img.alt = wrapper.getAttribute('aria-label') || '';
+    const size = Number.parseInt(wrapper.style.width, 10) || 24;
     img.width = size;
     img.height = size;
     img.loading = 'lazy';
-    if (imgClassName) img.className = imgClassName;
+    if (wrapper.dataset.iconImgClass) img.className = wrapper.dataset.iconImgClass;
     wrapper.replaceChildren(img);
   };
 
@@ -140,6 +141,47 @@ export function createIconElement({ icon, name = '', size = 24, className = '', 
       logWarn(error, t('logger.context.loadingSvgIcon', { src }), { noToast: true });
       fallback();
     });
+}
 
+/**
+ * 创建图标元素。
+ *
+ * 非 SVG：同步返回 <img>，与旧行为完全一致。
+ * SVG：同步返回一个占位 <span> 包裹层，内部异步填入内联 SVG；
+ *      失败时在包裹层内回退为 <img> 指向原始地址，保证不破坏页面。
+ *
+ * @param {{icon?: string, name?: string, size?: number, className?: string, imgClassName?: string}} options
+ * @returns {HTMLElement} 图标元素（<img> 或 <span> 包裹层）
+ */
+export function createIconElement({ icon, name = '', iconDark = '', size = 24, className = '', imgClassName = '' } = {}) {
+  const src = icon || '/media/img/picMissing.webp';
+
+  if (!isSvgIcon(src)) {
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = name;
+    img.width = size;
+    img.height = size;
+    img.loading = 'lazy';
+    if (imgClassName) img.className = imgClassName;
+    if (className) img.className = (img.className ? img.className + ' ' : '') + className;
+    return img;
+  }
+
+  // SVG 包裹层：承载尺寸与强调色（currentColor 由这里的文字色决定），背景透明。
+  // 明暗两源写入 dataset，交由 renderIconSvg 按当前主题取址与注入。
+  const wrapper = document.createElement('span');
+  wrapper.className = 'xf-icon-svg mdui-text-color-theme-accent';
+  if (className) wrapper.className += ' ' + className;
+  wrapper.style.width = `${size}px`;
+  wrapper.style.height = `${size}px`;
+  wrapper.setAttribute('role', 'img');
+  wrapper.setAttribute('aria-label', name);
+  if (imgClassName) wrapper.dataset.iconImgClass = imgClassName;
+  wrapper.dataset.iconLight = src;
+  if (iconDark && iconDark !== src) wrapper.dataset.iconDark = iconDark;
+
+  ensureThemeWatcher();
+  renderIconSvg(wrapper);
   return wrapper;
 }

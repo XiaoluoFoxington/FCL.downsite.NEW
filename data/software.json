@@ -161,6 +161,7 @@
     "id": 23,
     "name": "PuppyGit",
     "icon": "/data/software/23/icon.svg",
+    "iconDark": "/data/software/23/icon-dark.svg",
     "tagIds": [7, 6],
     "detailUrl": "/data/software/23/detail.json"
   }

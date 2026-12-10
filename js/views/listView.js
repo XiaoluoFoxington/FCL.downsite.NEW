@@ -153,6 +153,7 @@ function renderTableBody(tbody, iconSize) {
     const iconCell = document.createElement('td');
     const img = createIconElement({
       icon: item.icon,
+      iconDark: item.iconDark,
       name: item.name,
       size: iconSize,
       imgClassName: 'xf-list-table-icon',

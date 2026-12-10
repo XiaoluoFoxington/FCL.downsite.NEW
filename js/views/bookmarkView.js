@@ -35,6 +35,7 @@ export function createBookmarkButton(item) {
 
   const img = createIconElement({
     icon: item.icon,
+    iconDark: item.iconDark,
     name: item.name,
     size: 24,
     imgClassName: 'xf-bookmark-icon',
