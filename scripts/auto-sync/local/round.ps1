@@ -217,6 +217,36 @@ function Invoke-GitRound {
     return [pscustomobject]@{ Output = ([string]$run.Stdout).Trim(); Stderr = ([string]$run.Stderr).Trim() }
 }
 
+function Save-ErrorCaptureLog {
+    # 失败轮日志自动捕获：把本轮专属 run-*.log 复制到当天独立的 error/ 文件夹。
+    #   captureExpectedFailure = 是否捕获「预期失败」（GH 间歇性阻断等）
+    #   captureOtherFailures   = 是否捕获其余失败（failure / internal-error）
+    #   followRetention        = 跟随日志保留天数：true 时落在当天日志目录的 error/ 子文件夹，
+    #                            随日志清理一起回收；false 时落在 LocalDir\error\<日期>\，永不清理。
+    param([string]$Status)
+    $capture = Get-ConfigPathValue $script:RoundConfig 'logging.errorCapture' $null
+    if ($null -eq $capture) { return }
+    if (-not [bool](Get-ConfigPathValue $capture 'enabled' $false)) { return }
+    $isExpected = ($Status -eq 'expected-failure')
+    if ($isExpected -and -not [bool](Get-ConfigPathValue $capture 'captureExpectedFailure' $true)) { return }
+    if (-not $isExpected -and -not [bool](Get-ConfigPathValue $capture 'captureOtherFailures' $true)) { return }
+    if (-not $script:RunLogPath -or -not (Test-Path -LiteralPath $script:RunLogPath -PathType Leaf)) { return }
+    try {
+        $now = Get-Date
+        if ([bool](Get-ConfigPathValue $capture 'followRetention' $true)) {
+            $folder = Join-Path (Join-Path (Join-Path (Join-Path (Join-Path $LocalDir 'logs') $now.ToString('yyyy')) $now.ToString('MM')) $now.ToString('dd')) 'error'
+        }
+        else {
+            $folder = Join-Path (Join-Path $LocalDir 'error') $now.ToString('yyyy-MM-dd')
+        }
+        [void][IO.Directory]::CreateDirectory($folder)
+        $target = Join-Path $folder (Split-Path -Leaf $script:RunLogPath)
+        Copy-Item -LiteralPath $script:RunLogPath -Destination $target -Force
+        Write-RunLog ('已捕获本轮日志到：' + $target)
+    }
+    catch { Write-RunLog ('捕获本轮日志失败：' + $_.Exception.Message) }
+}
+
 function Test-GitUnsafeOperation {
     $gitDir = (Invoke-GitRound @('rev-parse', '--git-dir')).Output
     if (-not [System.IO.Path]::IsPathRooted($gitDir)) { $gitDir = Join-Path $Root $gitDir }
@@ -659,6 +689,8 @@ function Invoke-AutoSyncRound {
     $failed = $false
     $internalError = $false
     $expectedFailure = $false
+    $syncPartialFailure = $false
+    $syncFailureMessage = ''
     $skipRest = $false
     $payload = $null
     $stageList = New-Object System.Collections.ArrayList
@@ -718,7 +750,7 @@ function Invoke-AutoSyncRound {
         if (-not $skipRest) {
             # GitHub 可达性检查（准备阶段：连接 WiFi 之后）：GFW 下 GH 间歇性可达，先探一轮，
             # 不可达就别让 pull/sync 撞半天超时才失败。
-            #   有网但 GH 不可达 → 「预期失败」（新状态，托盘绿叉，按配置可提前重试）；
+            #   有网但 GH 不可达 → 「预期失败」（新状态，托盘黄色警告三角，按配置可提前重试）；
             #   没网或探测异常   → 走普通 failure。
             if ([bool](Get-ConfigPathValue $script:RoundConfig 'stages.check.enabled' $true)) {
                 $attempts = [math]::Max(1, [int](Get-ConfigPathValue $script:RoundConfig 'stages.check.attempts' 3))
@@ -813,7 +845,27 @@ function Invoke-AutoSyncRound {
                     $sync = Invoke-NodeSync $script:RoundConfig
                     $payload = $sync.Payload
                     if ($sync.InternalError) { $internalError = $true; $failed = $true; $skipRest = $true; $result.message = $sync.Failure; & $mark 'sync' 'failed' $sync.Failure }
-                    elseif ($sync.Failure) { $failed = $true; $skipRest = $true; $result.message = $sync.Failure; & $mark 'sync' 'failed' $sync.Failure }
+                    elseif ($sync.Failure) {
+                        # 退出码 1 只代表「存在失败项」，不代表本轮没产出：可能有部分资源已成功同步
+                        # 并把版本 JSON / index.json 写进了工作区。此时必须继续走 Commit 把成功部分
+                        # 提交掉，否则脏工作区会让后续每轮卡死在「工作区有未提交改动」。
+                        # （本轮整体仍按 failure 处理，失败资源下一轮会再次尝试同步。）
+                        $syncedItemCount = 0
+                        if ($null -ne $payload) {
+                            foreach ($item in (Get-SafeArrayProperty $payload 'items')) {
+                                if ($null -eq $item) { continue }
+                                $itemVersions = Get-SafeArrayProperty $item 'versions'
+                                $itemPruned = Get-SafeArrayProperty $item 'pruned'
+                                if ($itemVersions.Count -gt 0 -or $itemPruned.Count -gt 0) { $syncedItemCount++ }
+                            }
+                        }
+                        if ($syncedItemCount -gt 0) {
+                            $syncPartialFailure = $true
+                            $syncFailureMessage = $sync.Failure
+                            & $mark 'sync' 'failed' ($sync.Failure + '；已有 ' + $syncedItemCount + ' 个资源的同步结果写入工作区，本轮继续提交成功部分')
+                        }
+                        else { $failed = $true; $skipRest = $true; $result.message = $sync.Failure; & $mark 'sync' 'failed' $sync.Failure }
+                    }
                     else { & $mark 'sync' 'ok' $(if ([bool](Get-ConfigPathValue $payload 'allLatest' $false)) { '所有软件已是最新' } else { '共享同步完成' }) }
                 }
                 catch { $internalError = $true; $failed = $true; $skipRest = $true; $result.message = $_.Exception.Message; & $mark 'sync' 'failed' $result.message }
@@ -834,6 +886,20 @@ function Invoke-AutoSyncRound {
                 & $mark 'commit' 'ok' $(if ($result.committed) { '同步数据提交完成' } else { '没有需要提交的新数据' })
             }
             catch { $failed = $true; $skipRest = $true; $result.message = $_.Exception.Message; & $mark 'commit' 'failed' $result.message }
+        }
+
+        # sync 部分成功的善后：无论 Commit 成败，本轮都要以 failure 收场，
+        # 让失败资源下一轮重试；消息里带上 sync 阶段的原始失败原因。
+        if ($syncPartialFailure) {
+            $failed = $true
+            if ($result.message -eq 'Sync 完成，Commit 与 Push 均按设置跳过') {
+                $result.message = 'Sync 部分失败，Commit 与 Push 按设置跳过（产物留在工作区）：' + $syncFailureMessage
+            }
+            elseif (-not $result.message) {
+                $result.message = if ($result.committed) { '共享同步部分失败（成功部分已提交，失败项下轮重试）：' + $syncFailureMessage }
+                else { '共享同步部分失败（成功部分未提交）：' + $syncFailureMessage }
+            }
+            else { $result.message = $result.message + '；' + $syncFailureMessage }
         }
 
         if (-not $skipRest) {
@@ -897,6 +963,7 @@ function Invoke-AutoSyncRound {
     Write-RunLog ('===== 本轮结束：' + $result.status + '，用时 ' + $result.durationMs + ' ms =====')
     Write-RunLog ('结果消息：' + $result.message)
     foreach ($warning in $result.warnings) { Write-RunLog ('警告：' + [string]$warning) }
+    Save-ErrorCaptureLog $result.status
     if ($null -ne $payload) {
         $items = @()
         $versionTotal = 0

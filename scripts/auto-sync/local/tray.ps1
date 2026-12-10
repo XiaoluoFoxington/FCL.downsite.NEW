@@ -152,7 +152,10 @@ function New-DefaultConfig {
             cumulative = [pscustomobject]@{ everyRuns = 7; internalErrorMode = 'always' }
         }
         appearance = [pscustomobject]@{ iconPath = $null }
-        logging = [pscustomobject]@{ retentionDays = 90 }
+        logging = [pscustomobject]@{
+            retentionDays = 90
+            errorCapture = [pscustomobject]@{ enabled = $true; captureExpectedFailure = $true; captureOtherFailures = $true; followRetention = $true }
+        }
         security = [pscustomobject]@{ lockPassword = '' }
     }
 }
@@ -741,6 +744,11 @@ function Build-ConfigMenu {
     Add-ConfigToggle $configRoot '唤醒后补跑' 'scheduler.catchUpOnWake'
     $misc = New-SubMenu $configRoot '杂项'
     Add-NumberConfigItem $misc '设定日志保留天数' 'logging.retentionDays' '日志保留天数' '天数（0 = 永久）' 0 3650 '天' '永久'
+    $errorCapture = New-SubMenu $misc '失败日志捕获'
+    Add-ConfigToggle $errorCapture '总开关' 'logging.errorCapture.enabled'
+    Add-ConfigToggle $errorCapture '捕获预期失败' 'logging.errorCapture.captureExpectedFailure'
+    Add-ConfigToggle $errorCapture '捕获其他失败' 'logging.errorCapture.captureOtherFailures'
+    Add-ConfigToggle $errorCapture '跟随日志保留天数清理' 'logging.errorCapture.followRetention'
     Add-TextConfigItem $misc '设定锁定密码' 'security.lockPassword' '锁定密码' '密码' $true
 }
 

@@ -145,17 +145,16 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
     if ([string]::IsNullOrEmpty($BadgeName) -or $BadgeName -eq 'none') { return }
     if ($Scale -lt 1) { $Scale = 1 }
 
-    # 归一化：success→对勾，up-to-date→实心圆，expected-failure→绿叉，failure/internal-error→红叉
+    # 归一化：success→对勾，up-to-date→实心圆，expected-failure→黄色警告三角，
+    # failure/internal-error→红叉
     $kind = switch ($BadgeName) {
         'success' { 'check' }
         'up-to-date' { 'dot' }
-        'expected-failure' { 'cross' }
+        'expected-failure' { 'warn' }
         'failure' { 'cross' }
         'internal-error' { 'cross' }
         default { $BadgeName }
     }
-    # 同样是「叉」，预期失败用绿色（环境问题、预期之内），普通失败用红色。
-    $crossColor = if ($BadgeName -eq 'expected-failure') { 'green' } else { 'red' }
 
     # 画布坐标：角标占位随画布放大（$CanvasSize = 目标尺寸 × 4）
     $canvasSize = $TargetSize * $Scale
@@ -178,6 +177,9 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
     $white = [System.Drawing.Color]::FromArgb(255, 255, 255)
     $green = [System.Drawing.Color]::FromArgb(255, 46, 160, 67)
     $red = [System.Drawing.Color]::FromArgb(255, 218, 54, 51)
+    $yellow = [System.Drawing.Color]::FromArgb(255, 255, 193, 7)
+    # 警告三角里的感叹号用深色，压在黄色填充上保证小尺寸可辨。
+    $warnGlyph = [System.Drawing.Color]::FromArgb(255, 40, 34, 16)
 
     # 挖空：用 SourceCopy + 全透明笔刷把底图抹成透明；
     # 不挖空：用 SourceOver + 全透明笔刷（等于什么都不做），角标直接叠在底图上。
@@ -189,6 +191,7 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
         $whiteOutline = [System.Drawing.Color]::FromArgb(96, 0, 0, 0)
         $greenOutline = [System.Drawing.Color]::FromArgb(140, 18, 96, 42)
         $redOutline = [System.Drawing.Color]::FromArgb(140, 122, 20, 18)
+        $yellowOutline = [System.Drawing.Color]::FromArgb(140, 140, 104, 0)
     }
     else {
         # 不挖空：底图仍在角标下面，必须靠深色描边把角标和底图分开
@@ -197,6 +200,7 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
         $whiteOutline = $darkOutline
         $greenOutline = $darkOutline
         $redOutline = $darkOutline
+        $yellowOutline = $darkOutline
     }
 
     # 角标外圈深色描边（照片类底图上保证可辨识）：
@@ -214,6 +218,7 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
     $edgeStrokePen = $null
     $outlinePen = $null
     $brush = $null
+    $glyphPen = $null
 
     try {
         # ================= 统一锚点 =================
@@ -347,9 +352,54 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
                 $outlinePen = New-RoundedPen $greenOutline $outlinePx
                 $Graphics.DrawLines($outlinePen, $points)
             }
+            'warn' {
+                # 黄色警告三角 + 深色感叹号：expected-failure 专用（环境问题、预期之内）。
+                $boxT = [math]::Max(4, [int][math]::Round([double]$TargetSize * 0.50))
+                $sw = [math]::Max(1.5, [double]$TargetSize * 0.09) * $Scale
+
+                $tx0 = [double]($shapeRightT + 1 - $boxT) * $Scale
+                $tx1 = $shapeRightC
+                $ty0 = [double]($shapeBottomT + 1 - $boxT) * $Scale
+                $ty1 = $shapeBottomC
+                $inset = $sw * 0.55
+
+                $points = New-Object 'System.Drawing.PointF[]' 3
+                $points[0] = New-PointF (($tx0 + $tx1) / 2.0) ($ty0 + $inset)
+                $points[1] = New-PointF ($tx0 + $inset) ($ty1 - $inset * 0.3)
+                $points[2] = New-PointF ($tx1 - $inset) ($ty1 - $inset * 0.3)
+
+                $clearPen = New-RoundedPen ([System.Drawing.Color]::Transparent) ($sw + 2.0 * $pad)
+                $Graphics.CompositingMode = $clearMode
+                $Graphics.DrawLines($clearPen, $points)
+                $Graphics.CompositingMode = $oldMode
+
+                # 深色外圈（同 check/cross）
+                $edgeStrokePen = New-RoundedPen $edgeColor ($sw + 2.0 * $Scale)
+                $Graphics.DrawLines($edgeStrokePen, $points)
+
+                $brush = New-Object System.Drawing.SolidBrush($yellow)
+                $Graphics.FillPolygon($brush, $points)
+
+                $outlinePen = New-RoundedPen $yellowOutline $outlinePx
+                $Graphics.DrawLines($outlinePen, $points)
+
+                # 感叹号：居中竖线（上半）+ 圆点（下半），深色压在黄色填充上。
+                $cx = ($tx0 + $tx1) / 2.0
+                $h = $ty1 - $ty0
+                $glyphPen = New-RoundedPen $warnGlyph ([double]$sw * 0.85)
+                $glyphTop = New-PointF $cx ($ty0 + 0.42 * $h)
+                $glyphBottom = New-PointF $cx ($ty0 + 0.66 * $h)
+                $Graphics.DrawLine($glyphPen, $glyphTop, $glyphBottom)
+                $dotRect = New-Object System.Drawing.RectangleF(
+                    [single]($cx - $sw * 0.45), [single]($ty0 + 0.76 * $h),
+                    [single]($sw * 0.9), [single]($sw * 0.9))
+                $glyphBrush = New-Object System.Drawing.SolidBrush($warnGlyph)
+                try { $Graphics.FillEllipse($glyphBrush, $dotRect) }
+                finally { $glyphBrush.Dispose() }
+            }
             'cross' {
                 # 叉：两条描边笔画，挖空按两条笔画各自加宽；外接框贴右下角。
-                # failure/internal-error = 红叉，expected-failure = 绿叉。
+                # failure/internal-error = 红叉。
                 $boxT = [math]::Max(4, [int][math]::Round([double]$TargetSize * 0.48))
                 $sw = [math]::Max(1.5, [double]$TargetSize * 0.09) * $Scale
 
@@ -363,8 +413,8 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
                 $c = New-PointF $cx1 $cy0
                 $d = New-PointF $cx0 $cy1
 
-                $strokeColor = if ($crossColor -eq 'green') { $green } else { $red }
-                $strokeOutline = if ($crossColor -eq 'green') { $greenOutline } else { $redOutline }
+                $strokeColor = $red
+                $strokeOutline = $redOutline
 
                 $clearPen = New-RoundedPen ([System.Drawing.Color]::Transparent) ($sw + 2.0 * $pad)
                 $Graphics.CompositingMode = $clearMode
@@ -421,7 +471,7 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
     }
     finally {
         $Graphics.CompositingMode = $oldMode
-        foreach ($obj in @($clearBrush, $brush, $clearPen, $strokePen, $edgeStrokePen, $edgePen, $outlinePen, $fillPath, $clearPath)) {
+        foreach ($obj in @($clearBrush, $brush, $clearPen, $strokePen, $edgeStrokePen, $edgePen, $outlinePen, $glyphPen, $fillPath, $clearPath)) {
             if ($null -ne $obj) {
                 try { $obj.Dispose() } catch { }
             }
