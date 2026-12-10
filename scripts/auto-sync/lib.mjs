@@ -200,8 +200,12 @@ export function mapAssetsToEntries(mode, archNames, fallbackArch, assets) {
     const name = String(a.name);
     if (!apkRe.test(name)) continue;
     let hit = null;
+    // 匹配 `-<arch>.apk` 或 `-<arch>-<修饰词>.apk`（如 app-arm64-v8a-release.apk）。
+    // arch 后必须紧跟 '-' 或 '.apk'，避免 x86 误吞 x86_64。
+    let archRe = null;
     for (const arch of archNames) {
-      if (name.endsWith(`-${arch}.apk`)) { hit = arch; break; }
+      archRe = new RegExp(`-${arch}(?:-[a-z0-9]+)*\\.apk$`, 'i');
+      if (archRe.test(name)) { hit = arch; break; }
     }
     if (hit) {
       if (!byArch.get(hit)) byArch.set(hit, a);
