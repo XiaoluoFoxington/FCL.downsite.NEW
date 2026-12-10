@@ -1,0 +1,27 @@
+[
+  {
+    "arch": "all",
+    "url": "https://pan.huang1111.cn/f/7mXytX/app-universal-release.apk",
+    "size": 22908309
+  },
+  {
+    "arch": "arm64-v8a",
+    "url": "https://pan.huang1111.cn/f/nLgafB/app-arm64-v8a-release.apk",
+    "size": 13486222
+  },
+  {
+    "arch": "armeabi-v7a",
+    "url": "https://pan.huang1111.cn/f/6W6Vs1/app-armeabi-v7a-release.apk",
+    "size": 13256858
+  },
+  {
+    "arch": "x86",
+    "url": "https://pan.huang1111.cn/f/Db7NfD/app-x86-release.apk",
+    "size": 13518954
+  },
+  {
+    "arch": "x86_64",
+    "url": "https://pan.huang1111.cn/f/oKxmuA/app-x86_64-release.apk",
+    "size": 13609084
+  }
+]
