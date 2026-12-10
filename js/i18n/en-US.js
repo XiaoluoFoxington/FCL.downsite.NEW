@@ -393,6 +393,7 @@ const enUS = {
     basicInfo: 'Basic Information',
     linePreview: 'Mirror Preview',
     autoSelectLabel: 'Auto Mirror Selection:',
+    comments: 'Comments',
     value: 'Value',
     basicInfoTable: {
       name: 'Name',

@@ -394,6 +394,7 @@ const esES = {
     basicInfo: 'Información básica',
     linePreview: 'Vista previa de líneas',
     autoSelectLabel: 'Selección automática de línea:',
+    comments: 'Comentarios',
     value: 'Valor',
     basicInfoTable: {
       name: 'Nombre',

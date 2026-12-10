@@ -392,6 +392,7 @@ const ar = {
     basicInfo: 'معلومات أساسية',
     linePreview: 'معاينة الخطوط',
     autoSelectLabel: 'اختيار الخط تلقائيًا:',
+    comments: 'التعليقات',
     value: 'القيمة',
     basicInfoTable: {
       name: 'الاسم',

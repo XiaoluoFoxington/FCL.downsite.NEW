@@ -393,6 +393,7 @@ const frFR = {
     basicInfo: 'Informations de base',
     linePreview: 'Aperçu des miroirs',
     autoSelectLabel: 'Sélection automatique du miroir :',
+    comments: 'Commentaires',
     value: 'Valeur',
     basicInfoTable: {
       name: 'Nom',

@@ -406,6 +406,7 @@ const zhCN = {
     basicInfo: '基本信息',
     linePreview: '线路预览',
     autoSelectLabel: '自动选择线路：',
+    comments: '评论',
     value: '值',
     basicInfoTable: {
       name: '名称',

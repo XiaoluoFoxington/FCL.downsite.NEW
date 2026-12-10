@@ -393,6 +393,7 @@ const ruRU = {
     basicInfo: 'Основная информация',
     linePreview: 'Предпросмотр зеркала',
     autoSelectLabel: 'Автоматический выбор зеркала:',
+    comments: 'Комментарии',
     value: 'Значение',
     basicInfoTable: {
       name: 'Название',

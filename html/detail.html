@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="dns-prefetch" href="https://sdk.51.la">
+  <link rel="dns-prefetch" href="https://giscus.app">
 
   <link rel="stylesheet" href="https://unpkg.com/mdui@1.0.2/dist/css/mdui.min.css" integrity="sha384-wuqJ3gKnD2BDa/kF14f6SECESfcvVTsNruuVi3BOAk2mNDIOn/uvHdd+eMK7FY0b" crossorigin="anonymous" onerror="this.onerror=null;this.removeAttribute('integrity');this.removeAttribute('crossorigin');this.href='/vendor/mdui/1.0.2/dist/css/mdui.min.css'">
   <link rel="stylesheet" href="https://unpkg.com/material-icons@1.13.14/iconfont/material-icons.css" integrity="sha256-hyKQMSVr7POLGjxEcB+AR+QcuJWYVx8xA57WW1Dnvlw=" crossorigin="anonymous" onerror="this.onerror=null;this.removeAttribute('integrity');this.removeAttribute('crossorigin');this.href='/vendor/material-icons/1.13.14/material-icons.css'">
@@ -153,12 +154,42 @@
         </div>
       </div>
 
+      <!-- giscus 评论区：数据存于 GitHub Discussions，按完整 URL（含软件 ID 参数）区分各资源。 -->
+      <div class="mdui-panel-item mdui-panel-item-open">
+        <div class="mdui-panel-item-header mdui-ripple">
+          <div data-i18n="detail.comments">评论</div>
+          <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+        </div>
+        <div class="mdui-panel-item-body mdui-typo">
+          <div id="giscus-container"></div>
+        </div>
+      </div>
+
     </div>
   </div>
 
   <script src="https://unpkg.com/mdui@1.0.2/dist/js/mdui.min.js" integrity="sha384-Iw/ABpFbyL5jmtL3QSGm+kpo+Rnj0Cs4NoQm69VmGC7j4pcv5MbN55KVNMMyB4J6" crossorigin="anonymous" onerror="this.onerror=null;document.write('<scr'+'ipt src=\'/vendor/mdui/1.0.2/dist/js/mdui.min.js\'><\/scr'+'ipt>')"></script>
   <script type="module" src="/js/common.js"></script>
   <script type="module" src="/js/detail.js"></script>
+  <script>/* giscus 评论区按站点当前语言选择界面语言；语言代码映射与 js/common/i18n.js 支持的语言保持一致。 */
+  try { var gLang = document.documentElement.lang || 'zh-CN'; document.currentScript.setAttribute('data-lang', gLang === 'zh-CN' ? 'zh-CN' : gLang.split('-')[0]); } catch (e) {}
+  </script>
+  <script src="https://giscus.app/client.js"
+          data-repo="XiaoluoFoxington/FCL.downsite.NEW"
+          data-repo-id="R_kgDOTcfsZg"
+          data-category="giscus"
+          data-category-id="DIC_kwDOTcfsZs4DNJ0F"
+          data-mapping="url"
+          data-strict="0"
+          data-reactions-enabled="1"
+          data-emit-metadata="0"
+          data-input-position="top"
+          data-theme="preferred_color_scheme"
+          data-lang="zh-CN"
+          data-loading="lazy"
+          crossorigin="anonymous"
+          async>
+  </script>
 
 </body>
 
