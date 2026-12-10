@@ -164,13 +164,15 @@
           <div id="giscus-container">
             <script>/* giscus 按站点当前语言与主题初始化：这里在 client.js 执行前按偏好算出
             初始值（与 js/domain/theme.js、js/common/i18n.js 的解析逻辑一致），
-            后续主题变化由 js/common/giscus.js 通过 postMessage 实时同步。 */
+            后续主题变化由 js/common/giscus.js 通过 postMessage 实时同步。
+            注意 giscus 从其脚本标签的 data-* 读取配置，故写入相邻的 client.js 标签。 */
             try {
+              var gGiscusScript = document.currentScript.nextElementSibling;
               var gLang = document.documentElement.lang || 'zh-CN';
               var gThemePref = localStorage.getItem('fdn-theme') || 'auto';
               var gDark = gThemePref === 'dark' || (gThemePref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-              document.currentScript.setAttribute('data-lang', gLang === 'zh-CN' ? 'zh-CN' : gLang.split('-')[0]);
-              document.currentScript.setAttribute('data-theme', gDark ? 'dark' : 'light');
+              gGiscusScript.setAttribute('data-lang', gLang === 'zh-CN' ? 'zh-CN' : gLang.split('-')[0]);
+              gGiscusScript.setAttribute('data-theme', gDark ? 'dark' : 'light');
             } catch (e) {}
             </script>
             <script src="https://giscus.app/client.js"
