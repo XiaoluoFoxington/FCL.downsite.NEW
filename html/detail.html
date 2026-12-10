@@ -162,34 +162,33 @@
         </div>
         <div class="mdui-panel-item-body mdui-typo">
           <div id="giscus-container">
-            <script>/* giscus 按站点当前语言与主题初始化：这里在 client.js 执行前按偏好算出
-            初始值（与 js/domain/theme.js、js/common/i18n.js 的解析逻辑一致），
-            后续主题变化由 js/common/giscus.js 通过 postMessage 实时同步。
-            注意 giscus 从其脚本标签的 data-* 读取配置，故写入相邻的 client.js 标签。 */
-            try {
-              var gGiscusScript = document.currentScript.nextElementSibling;
-              var gLang = document.documentElement.lang || 'zh-CN';
-              var gThemePref = localStorage.getItem('fdn-theme') || 'auto';
-              var gDark = gThemePref === 'dark' || (gThemePref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-              gGiscusScript.setAttribute('data-lang', gLang === 'zh-CN' ? 'zh-CN' : gLang.split('-')[0]);
-              gGiscusScript.setAttribute('data-theme', gDark ? 'dark' : 'light');
-            } catch (e) {}
-            </script>
-            <script src="https://giscus.app/client.js"
-                    data-repo="XiaoluoFoxington/FCL.downsite.NEW"
-                    data-repo-id="R_kgDOTcfsZg"
-                    data-category="giscus"
-                    data-category-id="DIC_kwDOTcfsZs4DNJ0F"
-                    data-mapping="url"
-                    data-strict="0"
-                    data-reactions-enabled="1"
-                    data-emit-metadata="0"
-                    data-input-position="top"
-                    data-theme="preferred_color_scheme"
-                    data-lang="zh-CN"
-                    data-loading="lazy"
-                    crossorigin="anonymous"
-                    async>
+            <script>/* 动态生成 giscus 脚本标签：初始语言与主题（与 js/domain/theme.js、js/common/i18n.js
+            的解析逻辑一致）在此直接写入 data-*，避免依赖解析顺序或时序修改属性。
+            后续主题变化由 js/common/giscus.js 通过 postMessage 实时同步。 */
+            (function () {
+              try {
+                var gLang = document.documentElement.lang || 'zh-CN';
+                var gThemePref = localStorage.getItem('fdn-theme') || 'auto';
+                var gDark = gThemePref === 'dark' || (gThemePref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                var giscus = document.createElement('script');
+                giscus.src = 'https://giscus.app/client.js';
+                giscus.async = true;
+                giscus.crossOrigin = 'anonymous';
+                giscus.setAttribute('data-repo', 'XiaoluoFoxington/FCL.downsite.NEW');
+                giscus.setAttribute('data-repo-id', 'R_kgDOTcfsZg');
+                giscus.setAttribute('data-category', 'giscus');
+                giscus.setAttribute('data-category-id', 'DIC_kwDOTcfsZs4DNJ0F');
+                giscus.setAttribute('data-mapping', 'url');
+                giscus.setAttribute('data-strict', '0');
+                giscus.setAttribute('data-reactions-enabled', '1');
+                giscus.setAttribute('data-emit-metadata', '0');
+                giscus.setAttribute('data-input-position', 'top');
+                giscus.setAttribute('data-theme', gDark ? 'dark' : 'light');
+                giscus.setAttribute('data-lang', gLang === 'zh-CN' ? 'zh-CN' : gLang.split('-')[0]);
+                giscus.setAttribute('data-loading', 'lazy');
+                document.getElementById('giscus-container').appendChild(giscus);
+              } catch (e) {}
+            })();
             </script>
           </div>
         </div>
