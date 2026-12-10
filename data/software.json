@@ -156,5 +156,12 @@
     "icon": "/data/software/22/icon.avif",
     "tagIds": [7, 6, 16],
     "detailUrl": "/data/software/22/detail.json"
+  },
+  {
+    "id": 23,
+    "name": "PuppyGit",
+    "icon": "/data/software/23/icon.svg",
+    "tagIds": [7, 6],
+    "detailUrl": "/data/software/23/detail.json"
   }
 ]

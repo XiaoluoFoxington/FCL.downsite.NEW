@@ -115,5 +115,15 @@
     "fallbackArch": null,
     "includePrerelease": false,
     "guardMinutes": 10
+  },
+  {
+    "softwareId": 23,
+    "githubRepo": "catpuppyapp/PuppyGit",
+    "assetFilter": "\\.apk$",
+    "mode": "name",
+    "archNames": [],
+    "fallbackArch": null,
+    "includePrerelease": false,
+    "guardMinutes": 10
   }
 ]

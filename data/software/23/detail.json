@@ -1,0 +1,36 @@
+{
+  "info": [
+    {
+      "name": "Github",
+      "href": "https://github.com/catpuppyapp/PuppyGit"
+    },
+    {
+      "name": "IzzyOnDroid",
+      "href": "https://apt.izzysoft.de/fdroid/index/apk/com.catpuppyapp.puppygit.play.pro"
+    }
+  ],
+  "intro": [
+    {
+      "title": "GH-README",
+      "url": "https://raw.githubusercontent.com/catpuppyapp/PuppyGit/refs/heads/main",
+      "file": "/README.md",
+      "type": "md"
+    }
+  ],
+  "releaseHistoryUrl": "https://api.github.com/repos/catpuppyapp/PuppyGit/releases",
+  "download": [
+    {
+      "mirrorId": 0,
+      "key": "/23/index.json"
+    },
+    {
+      "mirrorId": 4,
+      "key": "/api/releases?owner=catpuppyapp&repo=PuppyGit&versions=20"
+    }
+  ],
+  "OSRequest": [
+    {
+      "osName": "Android"
+    }
+  ]
+}
