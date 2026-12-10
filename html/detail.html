@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="dns-prefetch" href="https://sdk.51.la">
+  <link rel="dns-prefetch" href="https://giscus.app">
 
   <link rel="stylesheet" href="https://unpkg.com/mdui@1.0.2/dist/css/mdui.min.css" integrity="sha384-wuqJ3gKnD2BDa/kF14f6SECESfcvVTsNruuVi3BOAk2mNDIOn/uvHdd+eMK7FY0b" crossorigin="anonymous" onerror="this.onerror=null;this.removeAttribute('integrity');this.removeAttribute('crossorigin');this.href='/vendor/mdui/1.0.2/dist/css/mdui.min.css'">
   <link rel="stylesheet" href="https://unpkg.com/material-icons@1.13.14/iconfont/material-icons.css" integrity="sha256-hyKQMSVr7POLGjxEcB+AR+QcuJWYVx8xA57WW1Dnvlw=" crossorigin="anonymous" onerror="this.onerror=null;this.removeAttribute('integrity');this.removeAttribute('crossorigin');this.href='/vendor/material-icons/1.13.14/material-icons.css'">
@@ -149,6 +150,46 @@
                 <!-- 将由JS生成 -->
               </tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- giscus 评论区：数据存于 GitHub Discussions，按完整 URL（含软件 ID 参数）区分各资源。 -->
+      <div class="mdui-panel-item mdui-panel-item-open">
+        <div class="mdui-panel-item-header mdui-ripple">
+          <div data-i18n="detail.comments">评论</div>
+          <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+        </div>
+        <div class="mdui-panel-item-body mdui-typo">
+          <div id="giscus-container">
+            <script>/* 动态生成 giscus 脚本标签：初始语言与主题（与 js/domain/theme.js、js/common/i18n.js
+            的解析逻辑一致）在此直接写入 data-*，避免依赖解析顺序或时序修改属性。
+            后续主题变化由 js/common/giscus.js 通过 postMessage 实时同步。 */
+            (function () {
+              try {
+                var gLang = document.documentElement.lang || 'zh-CN';
+                var gThemePref = localStorage.getItem('fdn-theme') || 'auto';
+                var gDark = gThemePref === 'dark' || (gThemePref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                var giscus = document.createElement('script');
+                giscus.src = 'https://giscus.app/client.js';
+                giscus.async = true;
+                giscus.crossOrigin = 'anonymous';
+                giscus.setAttribute('data-repo', 'XiaoluoFoxington/FCL.downsite.NEW');
+                giscus.setAttribute('data-repo-id', 'R_kgDOTcfsZg');
+                giscus.setAttribute('data-category', 'giscus');
+                giscus.setAttribute('data-category-id', 'DIC_kwDOTcfsZs4DNJ0F');
+                giscus.setAttribute('data-mapping', 'url');
+                giscus.setAttribute('data-strict', '0');
+                giscus.setAttribute('data-reactions-enabled', '1');
+                giscus.setAttribute('data-emit-metadata', '0');
+                giscus.setAttribute('data-input-position', 'top');
+                giscus.setAttribute('data-theme', gDark ? 'dark' : 'light');
+                giscus.setAttribute('data-lang', gLang === 'zh-CN' ? 'zh-CN' : gLang.split('-')[0]);
+                giscus.setAttribute('data-loading', 'lazy');
+                document.getElementById('giscus-container').appendChild(giscus);
+              } catch (e) {}
+            })();
+            </script>
           </div>
         </div>
       </div>

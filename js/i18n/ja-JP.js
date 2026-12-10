@@ -393,6 +393,7 @@ const jaJP = {
     basicInfo: '基本情報',
     linePreview: '回線プレビュー',
     autoSelectLabel: '回線の自動選択：',
+    comments: 'コメント',
     value: '値',
     basicInfoTable: {
       name: '名前',
