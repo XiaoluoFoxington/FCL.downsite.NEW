@@ -1,8 +1,8 @@
 /**
  * giscus 评论区的主题同步。
- * giscus 脚本以 preferred_color_scheme 初始化，只能跟随操作系统；
- * 本站允许手动切换深浅色，这里把 <html data-xf-theme>（由 js/domain/theme.js 维护）
- * 通过 postMessage 实时同步进 giscus 的 iframe。
+ * 初始主题由 detail.html 中 giscus 脚本前的内联脚本按本地偏好计算，
+ * 这里负责后续变化：<html data-xf-theme>（由 js/domain/theme.js 维护）
+ * 变化时通过 postMessage 实时同步进 giscus 的 iframe。
  */
 
 const GISCUS_ORIGIN = 'https://giscus.app';
@@ -31,12 +31,4 @@ export function initGiscusThemeSync() {
     attributes: true,
     attributeFilter: ['data-xf-theme'],
   });
-
-  // giscus 是 lazy 加载的，iframe 插入容器后再补一次同步，纠正初始 preferred_color_scheme 与手动偏好不一致的情况。
-  const container = document.getElementById('giscus-container');
-  if (container) {
-    new MutationObserver(() => {
-      if (container.querySelector('iframe.giscus-frame')) syncTheme();
-    }).observe(container, { childList: true, subtree: true });
-  }
 }
