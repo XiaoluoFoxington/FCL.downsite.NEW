@@ -131,8 +131,10 @@ html[data-xf-theme="dark"] .xf-list-table-th-sortable:hover {
 }
 
 /* 内联 SVG 图标外层：透明背景，前景色由 mdui-text-color-theme-accent（currentColor）决定。
-   尺寸由 JS 内联 width/height 控制，这里用 inline-flex 保证与同尺寸 <img> 的占位一致。 */
+   尺寸由 JS 内联 width/height 控制，这里用 inline-flex 保证与同尺寸 <img> 的占位一致；
+   内部明暗两个插槽用绝对定位铺满，显隐交给 mdui.patch.css 的深浅色可见类。 */
 .xf-icon-svg {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -141,13 +143,36 @@ html[data-xf-theme="dark"] .xf-list-table-th-sortable:hover {
   line-height: 0;
 }
 
-/* SVG 铺满包裹层并继承 currentColor（强调色）；非 scoped 选择器覆盖多数内联 fill 场景。 */
-.xf-icon-svg > svg {
+/* 主题插槽：铺满外层。显隐规则在此显式声明（xf.css 晚于 mdui.patch.css 加载，
+   等特异性会覆盖 patch 的 display:none，因此不直接依赖 patch 的可见类结果）。 */
+.xf-icon-slot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.xf-icon-slot.mdui-visible-dark-theme {
+  display: none;
+}
+html[data-xf-theme="dark"] .xf-icon-slot.mdui-visible-dark-theme {
+  display: flex;
+}
+
+/* SVG 铺满插槽并继承 currentColor（强调色）；非 scoped 选择器覆盖多数内联 fill 场景。 */
+.xf-icon-slot > svg {
   width: 100%;
   height: 100%;
   display: block;
   fill: currentColor;
   color: currentColor;
+}
+
+/* 回退位图与内联 SVG 同样铺满插槽。 */
+.xf-icon-slot > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* 详情页图标包裹层：保持与旧 <img> 相同的居中表现。 */
