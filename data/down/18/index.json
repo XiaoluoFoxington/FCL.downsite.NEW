@@ -1,9 +1,14 @@
 [
   {
+    "name": "ZPCL Launcher 1.5.9（正式版）",
+    "nextUrl": "/data/down/18/auto/2026/12/12/v1.5.9.json",
+    "tag": "v1.5.9",
+    "default": true
+  },
+  {
     "name": "ZPCL Launcher 1.5.8",
     "nextUrl": "/data/down/18/auto/2026/12/5/v1.5.8.json",
-    "tag": "v1.5.8",
-    "default": true
+    "tag": "v1.5.8"
   },
   {
     "name": "ZPCL Launcher 1.5.7",

@@ -1,0 +1,22 @@
+[
+  {
+    "arch": "arm64-v8a",
+    "url": "https://pan.huang1111.cn/f/QoGWSO/ZPCL-Launcher-1.5.9-arm64-v8a.apk",
+    "size": 188207750
+  },
+  {
+    "arch": "armeabi-v7a",
+    "url": "https://pan.huang1111.cn/f/kEGZTx/ZPCL-Launcher-1.5.9-armeabi-v7a.apk",
+    "size": 173771991
+  },
+  {
+    "arch": "x86",
+    "url": "https://pan.huang1111.cn/f/wmvWs8/ZPCL-Launcher-1.5.9-x86.apk",
+    "size": 162310075
+  },
+  {
+    "arch": "x86_64",
+    "url": "https://pan.huang1111.cn/f/MGlPiv/ZPCL-Launcher-1.5.9-x86_64.apk",
+    "size": 187680202
+  }
+]
