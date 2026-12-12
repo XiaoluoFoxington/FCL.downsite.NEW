@@ -162,6 +162,8 @@ export function renderDetail(elements, id, basic, detail, tags, mirrors) {
   // 没有任何下载线路时保持下载按钮禁用；强行进入下载页会显示"暂无下载线路"错误。
   if ((detail.download || []).length > 0) {
     elements.download.href = withShowHidden(`/html/down.html?id=${id}`);
+    // 初始 HTML 中该按钮带 disabled，渲染成功后必须摘掉，否则有线路也无法点击。
+    elements.download.removeAttribute('disabled');
   } else {
     elements.download.removeAttribute('href');
   }
