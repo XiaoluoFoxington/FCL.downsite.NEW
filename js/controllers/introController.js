@@ -27,7 +27,7 @@ function documentUrl(item) {
  * container 是整个正文区域；states 的值只会是 loading、ready、error 或 undefined，
  * 分别表示请求中、已缓存、上次失败、从未展开。
  */
-export function createIntroController(container, softwareId) {
+export function createIntroController(container, softwareId, { autoOpenIndex = null } = {}) {
   // body 元素作为 WeakMap 键，页面销毁后状态可随 DOM 一起被回收。
   const states = new WeakMap();
 
@@ -61,7 +61,7 @@ export function createIntroController(container, softwareId) {
     renderIntroLoading(container);
     try {
       const { basic, detail } = await getSoftware(softwareId);
-      renderIntroPanels(container, basic, detail.intro || [], loadDocument);
+      renderIntroPanels(container, basic, detail.intro || [], loadDocument, autoOpenIndex);
     } catch (error) {
       logError(error, t('logger.context.introPage'));
       renderIntroError(container, error, load);

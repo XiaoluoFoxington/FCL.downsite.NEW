@@ -17,8 +17,9 @@ export function renderIntroError(container, error, onRetry) {
  * 创建每篇文档的 MDUI 折叠面板。
  * items 项结构为 { title, url, file, type }；onOpen 由 controller 提供，
  * 负责首次点击时的真实网络请求，view 本身不读取 item.url。
+ * autoOpenIndex：可选的初始展开项下标（深链 ?doc= 使用）；越界或为 null 时不自动展开。
  */
-export function renderIntroPanels(container, basic, items, onOpen) {
+export function renderIntroPanels(container, basic, items, onOpen, autoOpenIndex = null) {
   setSoftwareHeader(basic, {
     titlePrefix: t('intro.title'),
     detailButton: document.getElementById('detailBtn'),
@@ -34,14 +35,17 @@ export function renderIntroPanels(container, basic, items, onOpen) {
   const panel = createPanel();
   items.forEach((item, index) => {
     const title = item.title ? tOr(`intro.titles.${basic.id}.${index}`, item.title) : t('intro.docN', { index: index + 1 });
+    const isOpen = index === autoOpenIndex;
     const { element: panelItem, header, body } = createPanelItem(
       title,
-      { bodyClass: 'mdui-typo' },
+      { isOpen, bodyClass: 'mdui-typo' },
     );
     // 空闲提示能让用户理解首次展开可能需要等待，而不是误以为内容丢失。
     renderStatus(body, 'idle', { message: t('intro.idle') });
     panel.appendChild(panelItem);
     header.addEventListener('click', () => onOpen(item, body));
+    // 深链指定的文档在渲染时立即触发加载，与用户点击 header 的路径完全一致。
+    if (isOpen) onOpen(item, body);
   });
   fragment.appendChild(panel);
   container.replaceChildren(fragment);

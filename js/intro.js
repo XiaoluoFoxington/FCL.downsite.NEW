@@ -15,5 +15,8 @@ document.addEventListener('DOMContentLoaded', () => {
     renderStatus(container, 'error', { message: t('common.osNotSpecified') });
     return;
   }
-  createIntroController(container, softwareId).load();
+  // 深链 ?doc=<下标>：指定初始展开并加载的文档；非法或不传则不自动展开。
+  const rawDoc = new URLSearchParams(window.location.search).get('doc');
+  const autoOpenIndex = rawDoc !== null && /^\d+$/.test(rawDoc) ? Number(rawDoc) : null;
+  createIntroController(container, softwareId, { autoOpenIndex }).load();
 });

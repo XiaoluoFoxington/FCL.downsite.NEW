@@ -49,12 +49,14 @@ https://pan.huang1111.cn/f/{分享码}/{文件名}.apk                    ← �
   "id": 0,
   "name": "站长提供 (huang1111)",
   "baseUrl": "/data/down",
-  "description": "由GitHub Actions自动更新。"
+  "description": "由GitHub Actions自动更新。",
+  "contributeId": [0]
 }
 ```
 
 注意它**没有 `apiVer` 字段**——这是本站适配器体系的路由键，缺省意味着走通用兼容适配器（plain，
-见 §4.1），这也正是本线路数据形态比较"自由"的根源（§3.3 会展开）。
+见 §4.1），这也正是本线路数据形态比较"自由"的根源（§3.3 会展开）。`contributeId` 指向
+`data/contribute.json` 里的贡献者条目，仅用于「关于网站」页的线路署名，与接入无关。
 
 每个软件对线路的引用写在 `/data/software/{软件id}/detail.json` 的 `download` 数组里：
 
