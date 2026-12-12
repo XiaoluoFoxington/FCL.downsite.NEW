@@ -402,6 +402,11 @@ body {
   font-family: var(--code-font-family);
 }
 
+/* 清除圆角 */
+.xf-no-radius {
+  border-radius: 0;
+}
+
 /* 给appbar里的字加上阴影 */
 .mdui-appbar {
   text-shadow: 0 0 4px #fff;
