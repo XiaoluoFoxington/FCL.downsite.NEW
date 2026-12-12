@@ -167,9 +167,8 @@
   },
   {
     "id": 114514,
-    "name": "FCL下载站本站",
-    "icon": "/data/software/114514/icon.avif",
-    "tagIds": [6],
+    "name": "此 FCL 下载站",
+    "tagIds": [],
     "detailUrl": "/data/software/114514/detail.json"
   }
 ]
