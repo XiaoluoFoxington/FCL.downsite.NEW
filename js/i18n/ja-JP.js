@@ -82,6 +82,7 @@ const jaJP = {
       bookmarks: 'お気に入りリソース',
       websiteNav: 'サイトナビゲーション',
       resourceList: 'リソース一覧',
+      integrationDocs: '接続ドキュメント',
       sponsorSite: 'サイト運営者にスポンサー',
       aboutSite: 'サイトについて',
       siteSettings: 'サイト設定',

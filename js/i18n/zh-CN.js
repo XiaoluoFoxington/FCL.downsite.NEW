@@ -93,6 +93,7 @@ const zhCN = {
       bookmarks: '资源收藏',
       websiteNav: '网站导航',
       resourceList: '资源列表',
+      integrationDocs: '接入文档',
       sponsorSite: '赞助站长',
       aboutSite: '关于网站',
       satisfactionSurvey: '网站满意度调查',

@@ -164,5 +164,12 @@
     "iconDark": "/data/software/23/icon-dark.svg",
     "tagIds": [7, 6],
     "detailUrl": "/data/software/23/detail.json"
+  },
+  {
+    "id": 114514,
+    "name": "FCL下载站本站",
+    "icon": "/data/software/114514/icon.avif",
+    "tagIds": [6],
+    "detailUrl": "/data/software/114514/detail.json"
   }
 ]

@@ -82,6 +82,7 @@ const ar = {
       bookmarks: 'المفضلة',
       websiteNav: 'التنقل في الموقع',
       resourceList: 'قائمة الموارد',
+      integrationDocs: 'وثائق التكامل',
       sponsorSite: 'ادعم مدير الموقع',
       aboutSite: 'عن الموقع',
       siteSettings: 'إعدادات الموقع',

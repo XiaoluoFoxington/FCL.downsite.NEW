@@ -83,6 +83,7 @@ const esES = {
       bookmarks: 'Marcadores de recursos',
       websiteNav: 'Navegación del sitio',
       resourceList: 'Lista de recursos',
+      integrationDocs: 'Documentación de integración',
       sponsorSite: 'Patrocinar al administrador',
       aboutSite: 'Acerca del sitio',
       siteSettings: 'Configuración del sitio',

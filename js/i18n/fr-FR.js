@@ -82,6 +82,7 @@ const frFR = {
       bookmarks: 'Favoris',
       websiteNav: 'Navigation du site',
       resourceList: 'Liste des ressources',
+      integrationDocs: "Documentation d'intégration",
       sponsorSite: 'Soutenir le site',
       aboutSite: 'À propos',
       siteSettings: 'Paramètres du site',

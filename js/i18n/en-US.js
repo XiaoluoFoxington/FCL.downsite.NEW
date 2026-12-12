@@ -82,6 +82,7 @@ const enUS = {
       bookmarks: 'Bookmarks',
       websiteNav: 'Website Navigation',
       resourceList: 'Resource List',
+      integrationDocs: 'Integration Docs',
       sponsorSite: 'Sponsor the Site',
       aboutSite: 'About',
       siteSettings: 'Site Settings',

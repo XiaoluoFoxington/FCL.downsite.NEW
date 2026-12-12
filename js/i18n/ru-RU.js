@@ -82,6 +82,7 @@ const ruRU = {
       bookmarks: 'Избранное',
       websiteNav: 'Навигация по сайту',
       resourceList: 'Список ресурсов',
+      integrationDocs: 'Документация по интеграции',
       sponsorSite: 'Поддержать владельца сайта',
       aboutSite: 'О сайте',
       siteSettings: 'Настройки сайта',

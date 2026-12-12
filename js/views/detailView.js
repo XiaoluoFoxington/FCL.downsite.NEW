@@ -157,11 +157,15 @@ export function renderDetail(elements, id, basic, detail, tags, mirrors) {
   renderMirrorInfo(elements.mirrorInfoBody, detail.download, mirrors);
 
   // 隐藏条目进入详情页时必带 showHidden=1，跳转子页面要一并保留，否则子页面会判定为找不到软件。
-  elements.download.href = withShowHidden(`/html/down.html?id=${id}`);
   elements.intro.href = withShowHidden(`/html/intro.html?id=${id}`);
   elements.history.href = withShowHidden(`/html/rh.html?id=${id}`);
+  // 没有任何下载线路时保持下载按钮禁用；强行进入下载页会显示"暂无下载线路"错误。
+  if ((detail.download || []).length > 0) {
+    elements.download.href = withShowHidden(`/html/down.html?id=${id}`);
+  } else {
+    elements.download.removeAttribute('href');
+  }
   // MDUI阴差阳错处理了<a>的禁用。
-  elements.download.removeAttribute('disabled');
   elements.intro.removeAttribute('disabled');
   elements.history.removeAttribute('disabled');
 }

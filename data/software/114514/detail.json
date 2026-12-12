@@ -1,0 +1,41 @@
+{
+  "info": [
+    {
+      "name": "GitHub",
+      "href": "https://github.com/XiaoluoFoxington/FCL.downsite.NEW"
+    }
+  ],
+  "intro": [
+    {
+      "title": "i18n 国际化模块使用与维护文档",
+      "url": "/",
+      "file": "/docs/i18n.md",
+      "type": "md"
+    },
+    {
+      "title": "自动同步设计文档",
+      "url": "/",
+      "file": "/docs/auto-sync-design.md",
+      "type": "md"
+    },
+    {
+      "title": "镜像站 0 接入文档",
+      "url": "/",
+      "file": "/docs/mirror-0-integration.md",
+      "type": "md"
+    },
+    {
+      "title": "Huang1111 API 笔记",
+      "url": "/",
+      "file": "/docs/huang1111-api-notes.md",
+      "type": "md"
+    },
+    {
+      "title": "FDN 自动同步托盘重设计",
+      "url": "/",
+      "file": "/docs/fdn-autosync-tray-redesign.md",
+      "type": "md"
+    }
+  ],
+  "OSRequest": []
+}
