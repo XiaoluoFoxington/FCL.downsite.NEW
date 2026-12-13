@@ -1,14 +1,16 @@
 [
   {
-    "name": "FCL 官网",
-    "url": "https://foldcraftlauncher.cn",
-    "author": "FCL Team",
-    "desc": "Fold Craft Launcher 官方网站"
+    "name": "Huang1111 网盘",
+    "url": "https://pan.huang1111.cn",
+    "desc": "“站长提供”线路使用的网盘",
+    "icon": "https://a.h1static.cn/pan/Logohuang1111.ico"
   },
   {
-    "name": "Minecraft 官网",
-    "url": "https://www.minecraft.net",
-    "author": "Mojang Studios",
-    "desc": "Minecraft 国际版官方网站"
+    "name": "枫源镜像主站",
+    "url": "https://fyhub.cn"
+  },
+  {
+    "name": "创新镜像主站",
+    "url": "https://cxmc.net"
   }
 ]
