@@ -332,24 +332,38 @@ export async function loadFeedback(container) {
 }
 
 /**
- * 渲染友链条目图标：FaviconExtractor 提供可直接放在 <img src> 的地址，
- * 加载成功前显示通用占位图标，加载失败则保持占位图标不替换。
+ * 渲染友链条目图标：依次尝试多个图标来源，加载成功前显示通用占位图标，
+ * 全部失败则保持占位图标不替换。
  * @param {HTMLAnchorElement} linkItem 友链列表项
  * @param {string} siteUrl 站点 URL，取其主机名拼出图标地址
+ * @param {string} [iconUrl] 数据源中手写的图标 URL，优先使用
  */
-function mountFriendFavicon(linkItem, siteUrl) {
+function mountFriendFavicon(linkItem, siteUrl, iconUrl) {
   const avatar = linkItem.querySelector('.mdui-list-item-avatar');
   if (!avatar) return;
+  const candidates = [];
+  if (typeof iconUrl === 'string' && iconUrl) candidates.push(iconUrl);
   let hostname;
   try {
     hostname = new URL(siteUrl).hostname;
   } catch {
-    return;
+    hostname = '';
   }
+  if (hostname) {
+    candidates.push(`https://www.google.com/s2/favicons?domain=${hostname}&sz=64`);
+    candidates.push(`https://www.faviconextractor.com/favicon/${hostname}`);
+  }
+  if (!candidates.length) return;
   const img = document.createElement('img');
   img.alt = '';
   img.addEventListener('load', () => avatar.replaceChildren(img));
-  img.src = `https://www.faviconextractor.com/favicon/${hostname}?larger=true`;
+  // 逐个尝试：当前来源加载失败（含服务端报错）就换下一个，全部失败则保留占位图标。
+  img.addEventListener('error', () => {
+    if (candidates.length) {
+      img.src = candidates.shift();
+    }
+  });
+  img.src = candidates.shift();
 }
 
 /**
@@ -383,12 +397,12 @@ export async function loadFriendLinks(container) {
         content.appendChild(title);
         const text = document.createElement('div');
         text.className = 'mdui-list-item-text';
-        const extras = [friend.author, friend.desc].filter(Boolean).join(' · ');
+        const extras = [friend.author, friend.desc].filter(Boolean).join(' / ');
         text.textContent = extras || friend.url;
         content.appendChild(text);
         link.appendChild(content);
 
-        mountFriendFavicon(link, friend.url);
+        mountFriendFavicon(link, friend.url, friend.icon);
         return link;
       });
     if (links.length) {
