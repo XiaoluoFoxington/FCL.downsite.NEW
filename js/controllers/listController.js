@@ -103,7 +103,8 @@ export function createListController(elements) {
   /** 刷新：先失效本页的请求缓存，再重新拉取目录与标签。 */
   async function refreshCatalog() {
     clearResponseCache();
-    if (await load()) showSnackbar(t('list.actionRefreshDone'));
+    // if (await load()) showSnackbar(t('list.actionRefreshDone'));
+    document.location.reload(true); // 强制刷新，仅Gecko？
   }
 
   /** 清空收藏；确认后由 onBookmarkChange 统一刷新表格收藏列。 */
