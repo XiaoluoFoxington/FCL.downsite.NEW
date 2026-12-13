@@ -233,6 +233,11 @@ table .mdui-color-theme-accent.mdui-color-theme-accent td {
   border-bottom: 1px solid rgba(0, 0, 0, .12);
 }
 
+/* 给头像背景加个灰色底色是何意味？去了。 */
+.mdui-list-item-avatar{
+  background-color: unset;
+}
+
 /* 以下为新增的MDUI原版里没有的样式------------------------------------------------------------------------------ */
 
 /* 秒变块级元素 */
