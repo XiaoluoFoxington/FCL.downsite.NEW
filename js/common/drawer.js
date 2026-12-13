@@ -1,5 +1,5 @@
 import { getText } from '../http/client.js';
-import { loadFeedback, renderStatus } from '../views/commonView.js';
+import { loadFeedback, loadFriendLinks, renderStatus } from '../views/commonView.js';
 import { loadAnnouncement, checkNewAnnouncement } from './announcement.js';
 import { showSnackbar } from '../views/uiComponents.js';
 import { getRunTime } from '../domain/siteInfo.js';
@@ -105,6 +105,18 @@ async function loadDrawerContent(drawer) {
         feedbackPanel.dataset.feedbackLoaded = 'true';
         const feedbackContainer = feedbackPanel.querySelector('#drawer-feedback');
         if (feedbackContainer) loadFeedback(feedbackContainer);
+      }, { signal: ac.signal });
+    }
+
+    // 友情链接懒加载：面板默认折叠，首次展开时才拉取友链数据，
+    // 避免仅打开抽屉（不展开友链）时也发起 friends.json 与图标接口请求。
+    const friendsPanel = drawer.querySelector('#drawer-friends-panel');
+    if (friendsPanel) {
+      friendsPanel.addEventListener('open.mdui.panel', () => {
+        if (friendsPanel.dataset.friendsLoaded) return;
+        friendsPanel.dataset.friendsLoaded = 'true';
+        const friendsContainer = friendsPanel.querySelector('#drawer-friends');
+        if (friendsContainer) loadFriendLinks(friendsContainer);
       }, { signal: ac.signal });
     }
 

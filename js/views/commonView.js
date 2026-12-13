@@ -1,6 +1,6 @@
 import { logError } from '../common/logger.js';
 import { readPreference } from '../domain/preferences.js';
-import { getFeedbackChannels } from '../repositories/siteRepository.js';
+import { getFeedbackChannels, getFriendLinks } from '../repositories/siteRepository.js';
 import { isSafeNavigationUrl } from '../security/content.js';
 import { createPanel, createPanelItem, createMaterialIcon } from './uiComponents.js';
 import { t, tOr, escapeKeySegment } from '../common/i18n.js';
@@ -328,6 +328,80 @@ export async function loadFeedback(container) {
   } catch (error) {
     logError(error, t('logger.context.feedbackChannels'));
     renderStatus(container, 'error', { message: error.message, onRetry: () => loadFeedback(container) });
+  }
+}
+
+/**
+ * 渲染友链条目图标：FaviconExtractor 提供可直接放在 <img src> 的地址，
+ * 加载成功前显示通用占位图标，加载失败则保持占位图标不替换。
+ * @param {HTMLAnchorElement} linkItem 友链列表项
+ * @param {string} siteUrl 站点 URL，取其主机名拼出图标地址
+ */
+function mountFriendFavicon(linkItem, siteUrl) {
+  const avatar = linkItem.querySelector('.mdui-list-item-avatar');
+  if (!avatar) return;
+  let hostname;
+  try {
+    hostname = new URL(siteUrl).hostname;
+  } catch {
+    return;
+  }
+  const img = document.createElement('img');
+  img.alt = '';
+  img.addEventListener('load', () => avatar.replaceChildren(img));
+  img.src = `https://www.faviconextractor.com/favicon/${hostname}?larger=true`;
+}
+
+/**
+ * 加载友情链接列表到抽屉面板。
+ * @param {HTMLElement} container 面板容器
+ * @returns {Promise<void>}
+ */
+export async function loadFriendLinks(container) {
+  renderStatus(container, 'loading', { message: t('common.friendsLoading') });
+  try {
+    const friends = await getFriendLinks();
+    const links = friends
+      .filter((friend) => isSafeNavigationUrl(friend.url, { allowRelative: false }))
+      .map((friend) => {
+        const link = document.createElement('a');
+        link.className = 'mdui-list-item mdui-ripple';
+        link.href = friend.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+
+        const avatar = document.createElement('div');
+        avatar.className = 'mdui-list-item-avatar';
+        avatar.appendChild(createMaterialIcon('public'));
+        link.appendChild(avatar);
+
+        const content = document.createElement('div');
+        content.className = 'mdui-list-item-content';
+        const title = document.createElement('div');
+        title.className = 'mdui-list-item-title';
+        title.textContent = friend.name;
+        content.appendChild(title);
+        const text = document.createElement('div');
+        text.className = 'mdui-list-item-text';
+        const extras = [friend.author, friend.desc].filter(Boolean).join(' · ');
+        text.textContent = extras || friend.url;
+        content.appendChild(text);
+        link.appendChild(content);
+
+        mountFriendFavicon(link, friend.url);
+        return link;
+      });
+    if (links.length) {
+      const list = document.createElement('ul');
+      list.className = 'mdui-list';
+      list.replaceChildren(...links);
+      container.replaceChildren(list);
+    } else {
+      renderStatus(container, 'empty', { message: t('common.noFriendLinks') });
+    }
+  } catch (error) {
+    logError(error, t('logger.context.friendLinks'));
+    renderStatus(container, 'error', { message: error.message, onRetry: () => loadFriendLinks(container) });
   }
 }
 

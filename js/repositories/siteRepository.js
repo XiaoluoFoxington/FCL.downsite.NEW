@@ -115,6 +115,21 @@ export async function getFeedbackChannels(options = {}) {
 }
 
 /**
+ * 获取友情链接列表。
+ * @param {object} [options] HTTP 请求选项
+ * @returns {Promise<Array<object>>} 友链数组，项结构为 { name, url, author?, desc? }
+ */
+export async function getFriendLinks(options = {}) {
+  const friends = assertArray(await getJSON('/data/friends.json', { ...options, cache: true }), t('common.repository.friends'));
+  friends.forEach((friend) => {
+    if (!friend?.name || !friend?.url) {
+      throw new Error(t('common.repository.friendIncomplete', { name: friend?.name ?? '' }));
+    }
+  });
+  return friends;
+}
+
+/**
  * 获取设置配置树。
  * @param {object} [options] HTTP 请求选项
  * @returns {Promise<Array<object>>} 设置配置树，顶层为数组，每项为设置分类节点
