@@ -227,9 +227,14 @@ function Save-ErrorCaptureLog {
     $capture = Get-ConfigPathValue $script:RoundConfig 'logging.errorCapture' $null
     if ($null -eq $capture) { return }
     if (-not [bool](Get-ConfigPathValue $capture 'enabled' $false)) { return }
+    # 只有真正的失败状态才谈得上「捕获」。此前缺这道闸：captureOtherFailures 开着时，
+    # 判定用的是「不是 expected-failure 就走其他失败分支」，于是 success / up-to-date
+    # 的日志也被随手复制进 error/ —— 这就是「错误目录里混着成功和已最新」的来源。
     $isExpected = ($Status -eq 'expected-failure')
+    $isOtherFailure = ($Status -eq 'failure' -or $Status -eq 'internal-error')
+    if (-not $isExpected -and -not $isOtherFailure) { return }
     if ($isExpected -and -not [bool](Get-ConfigPathValue $capture 'captureExpectedFailure' $true)) { return }
-    if (-not $isExpected -and -not [bool](Get-ConfigPathValue $capture 'captureOtherFailures' $true)) { return }
+    if ($isOtherFailure -and -not [bool](Get-ConfigPathValue $capture 'captureOtherFailures' $true)) { return }
     if (-not $script:RunLogPath -or -not (Test-Path -LiteralPath $script:RunLogPath -PathType Leaf)) { return }
     try {
         $now = Get-Date
