@@ -819,6 +819,43 @@ async function pollForFiles(netPath, wantFiles, log) {
   );
 }
 
+// ---------- 清理重复下载副本 ----------
+// Cloudreve 对同目录同名文件会自动生成 `name (1).ext` 这类副本（离线下载重试/竞态时出现，
+// 实测形态：file.apk 与 file (1).apk 并存）。下载完成、期望文件全部就绪后调用：
+// 把目录里「去掉 ` (N)` 后与本名文件同名」的副本删掉。
+// 只删文件、只在当前版本目录内、且必须存在对应本名文件才删 —— 不会误伤任何正常文件。
+// 删除失败只告警不抛错：副本不影响直链与 JSON（它们只引用期望文件），不值得为此让整轮同步失败。
+const DUPLICATE_COPY_RE = /^(.+) \((\d+)\)(\.[^./\\]+)$/;
+export async function removeDuplicateCopies(netPath, log) {
+  const dir = await listDir(netPath, log);
+  if (!dir.exists) return [];
+  const files = dir.objects.filter((o) => o.type === 'file');
+  const baseNames = new Set(files.map((o) => o.name));
+  const dupes = files.filter((o) => {
+    const m = DUPLICATE_COPY_RE.exec(o.name);
+    if (!m) return false;
+    return baseNames.has(m[1] + m[3]); // 「file (1).apk」→「file.apk」须真实存在才删
+  });
+  if (!dupes.length) return [];
+  say(log, `发现 ${dupes.length} 个重复副本：${dupes.map((d) => d.name).join(', ')}`);
+  const removed = [];
+  for (const d of dupes) {
+    try {
+      const r = await genericAttempts(
+        () => apiWithToken('DELETE', '/object', { items: [d.id], dirs: [], force: true }),
+        `删除重复副本 ${d.name}`,
+        log,
+      );
+      if (r.json?.code !== 0) throw new H1Error(`HTTP ${r.httpStatus}: ${r.json?.msg || r.raw}`);
+      say(log, `✅ 已删除重复副本 ${d.name}`);
+      removed.push(d.name);
+    } catch (e) {
+      say(log, `⚠ 删除重复副本 ${d.name} 失败（不影响同步）：${e.message}`);
+    }
+  }
+  return removed;
+}
+
 // ---------- 批量取直链（41700 → PoW → policy → permit 重试）----------
 // fileIds: 文件 id 数组；返回 [{id,url,name}]
 export async function getSources(fileIds, log) {

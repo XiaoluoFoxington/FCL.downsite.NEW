@@ -145,6 +145,15 @@ async function syncVersion(sw, version, release, scope) {
   }
   if (!dir.exists) throw new Error(`下载完成后目录仍不存在：/${netPath}`);
 
+  // 下载（或幂等跳过）后统一清理 Cloudreve 自动生成的「name (1).ext」重复副本
+  // （重试/竞态残留，形态：file.apk 与 file (1).apk 并存）。清理失败不影响本轮同步。
+  try {
+    const removed = await h1.removeDuplicateCopies(netPath, scope);
+    if (removed.length) row.line(`✅ 已清理 ${removed.length} 个重复副本：${removed.join('、')}`);
+  } catch (e) {
+    row.warn(`清理重复副本失败（不影响同步）：${errText(e)}`);
+  }
+
   // 3) 文件 id + size 映射
   const fileMeta = new Map(dir.objects.filter((o) => o.type === 'file').map((o) => [o.name, o]));
   const missing = wantFiles.filter((w) => {

@@ -368,20 +368,29 @@ function Add-StatusBadge([System.Drawing.Graphics]$Graphics, [string]$BadgeName,
                 $points[1] = New-PointF ($tx0 + $inset) ($ty1 - $inset * 0.3)
                 $points[2] = New-PointF ($tx1 - $inset) ($ty1 - $inset * 0.3)
 
+                # ⚠ 三角形必须「闭合」描边：DrawLines 只顺序连接点序列（p0→p1→p2），不会自动
+                #   连回 p0，第三条边（p2→p0）就既不被挖空也不被描边 —— 底图会从那条边直接
+                #   贴住黄色三角（实测：预期失败角标右侧与底图混在一起）。这里手动补上首点
+                #   构成闭环，让三条边全部挖空 + 描边。check 是刻意开放路径、cross 是两条独立
+                #   线段，均不受影响；只有 warn 这种「闭合形状用 DrawLines」会踩坑。
+                $closed = New-Object 'System.Drawing.PointF[]' ($points.Count + 1)
+                for ($ci = 0; $ci -lt $points.Count; $ci++) { $closed[$ci] = $points[$ci] }
+                $closed[$points.Count] = $points[0]
+
                 $clearPen = New-RoundedPen ([System.Drawing.Color]::Transparent) ($sw + 2.0 * $pad)
                 $Graphics.CompositingMode = $clearMode
-                $Graphics.DrawLines($clearPen, $points)
+                $Graphics.DrawLines($clearPen, $closed)
                 $Graphics.CompositingMode = $oldMode
 
                 # 深色外圈（同 check/cross）
                 $edgeStrokePen = New-RoundedPen $edgeColor ($sw + 2.0 * $Scale)
-                $Graphics.DrawLines($edgeStrokePen, $points)
+                $Graphics.DrawLines($edgeStrokePen, $closed)
 
                 $brush = New-Object System.Drawing.SolidBrush($yellow)
                 $Graphics.FillPolygon($brush, $points)
 
                 $outlinePen = New-RoundedPen $yellowOutline $outlinePx
-                $Graphics.DrawLines($outlinePen, $points)
+                $Graphics.DrawLines($outlinePen, $closed)
 
                 # 感叹号：居中竖线（上半）+ 圆点（下半），深色压在黄色填充上。
                 $cx = ($tx0 + $tx1) / 2.0

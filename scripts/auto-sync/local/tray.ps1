@@ -32,6 +32,7 @@ $script:ConfigPath = Join-Path $script:LocalDir 'config.json'
 $script:StatePath = Join-Path $script:LocalDir 'state.json'
 $script:RoundPath = Join-Path $script:LocalDir 'round.ps1'
 $script:IconCompose = Join-Path $script:LocalDir 'icon-compose.ps1'
+$script:RefreshSessionPath = Join-Path $script:RepoRoot 'scripts\auto-sync\tools\refresh-session.mjs'
 $script:LogsDir = Join-Path $script:LocalDir 'logs'
 $script:AssetsDir = Join-Path $script:LocalDir 'assets'
 $script:CacheDir = Join-Path $script:LocalDir 'cache\icons'
@@ -157,6 +158,7 @@ function New-DefaultConfig {
             errorCapture = [pscustomobject]@{ enabled = $true; captureExpectedFailure = $true; captureOtherFailures = $true; followRetention = $true }
         }
         security = [pscustomobject]@{ lockPassword = '' }
+        session = [pscustomobject]@{ autoUpdateDays = 0 }
     }
 }
 
@@ -361,6 +363,7 @@ function New-DefaultState {
         nextRunAt = $null
         stats = [pscustomobject]@{ success = 0; 'up-to-date' = 0; 'expected-failure' = 0; failure = 0; 'internal-error' = 0 }
         notification = [pscustomobject]@{ pendingRuns = 0; success = 0; 'up-to-date' = 0; 'expected-failure' = 0; failure = 0; 'internal-error' = 0 }
+        sessionAutoUpdate = [pscustomobject]@{ lastFailAt = $null }
     }
 }
 
@@ -376,11 +379,14 @@ function Load-State {
             if ($null -ne $raw.PSObject.Properties['stats']) { $script:State.stats = $raw.stats }
             elseif ($null -ne $raw.PSObject.Properties['counts']) { $script:State.stats = $raw.counts }
             if ($null -ne $raw.PSObject.Properties['notification']) { $script:State.notification = $raw.notification }
+            if ($null -ne $raw.PSObject.Properties['sessionAutoUpdate']) { $script:State.sessionAutoUpdate = $raw.sessionAutoUpdate }
             $defaults = New-DefaultState
             if ($null -eq $script:State.stats -or -not ($script:State.stats -is [pscustomobject])) { $script:State.stats = $defaults.stats }
             else { [void](Merge-ConfigDefaults $script:State.stats $defaults.stats) }
             if ($null -eq $script:State.notification -or -not ($script:State.notification -is [pscustomobject])) { $script:State.notification = $defaults.notification }
             else { [void](Merge-ConfigDefaults $script:State.notification $defaults.notification) }
+            if ($null -eq $script:State.sessionAutoUpdate -or -not ($script:State.sessionAutoUpdate -is [pscustomobject])) { $script:State.sessionAutoUpdate = $defaults.sessionAutoUpdate }
+            else { [void](Merge-ConfigDefaults $script:State.sessionAutoUpdate $defaults.sessionAutoUpdate) }
             $script:Locked = [bool](Get-ConfigValue $raw 'locked' $false)
             $script:Paused = [bool](Get-ConfigValue $raw 'paused' $false)
         }
@@ -742,6 +748,13 @@ function Build-ConfigMenu {
     Add-NumberConfigItem $configRoot '设定间隔' 'scheduler.intervalMinutes' '同步间隔' '分钟' 1 1440 'min'
     Add-NumberConfigItem $configRoot '设定预期失败重试' 'scheduler.expectedFailureRetryMinutes' '预期失败重试间隔' '分钟（0 = 关闭，用正常间隔）' 0 60 'min' '关闭'
     Add-ConfigToggle $configRoot '唤醒后补跑' 'scheduler.catchUpOnWake'
+    $sessionMenu = New-SubMenu $configRoot '会话自动更新'
+    # H1111_SESSION 剩余寿命降到阈值以下时，自动复用 tools/refresh-session.mjs 从本机
+    # Firefox 提取新登录态写回配置；关闭（0）则完全不干预。失败有 24 小时冷却。
+    Add-ConfigRadio $sessionMenu '关闭' 'session.autoUpdateDays' '0'
+    Add-ConfigRadio $sessionMenu '剩 30 天时' 'session.autoUpdateDays' '30'
+    Add-ConfigRadio $sessionMenu '剩 10 天时' 'session.autoUpdateDays' '10'
+    Add-ConfigRadio $sessionMenu '剩 1 天时' 'session.autoUpdateDays' '1'
     $misc = New-SubMenu $configRoot '杂项'
     Add-NumberConfigItem $misc '设定日志保留天数' 'logging.retentionDays' '日志保留天数' '天数（0 = 永久）' 0 3650 '天' '永久'
     $errorCapture = New-SubMenu $misc '失败日志捕获'
@@ -919,7 +932,9 @@ function Update-TrayIcon {
     }
     $badge = Get-BadgeName
     $fp = Get-BaseIconFingerprint $base
-    $cacheKey = $fp + '-' + $badge
+    # -v2：icon-compose.ps1 修复了预期失败（warn）三角形挖空不闭合的问题，
+    # 输出内容变了，旧缓存必须一次性失效重建；以后再改合成逻辑就继续升版本号。
+    $cacheKey = $fp + '-' + $badge + '-v2'
     if (-not $ForceRebuild -and $cacheKey -eq $script:LastIconCacheKey -and $null -ne $script:CurrentIcon) { return }
     $outDir = Join-Path $script:CacheDir $cacheKey
     $ico = Join-Path $outDir 'tray.ico'
@@ -1234,8 +1249,140 @@ function Dispose-WorkerRunspace {
     }
 }
 
+function Get-SessionIssuedAt {
+    # 从 cloudreve-session 的值解出签发时间（Unix 秒）。
+    # 结构：base64url("<签发秒>|<载荷>|<HMAC>")，与 scripts/auto-sync/session.mjs 的
+    # decodeSessionIssuedAt 同口径（10 位十进制时间戳、双分隔符校验；TTL 固定 60 天）。
+    param([string]$Value)
+    $v = ([string]$Value).Trim()
+    # 与 session.mjs 的 normalizeSession 同口径：先按分号挑出 cloudreve-session 段，
+    # 再剥前缀（否则「cloudreve-session=xxx; other=yyy」会把分号后内容一起带上）。
+    if ($v.Contains(';')) {
+        foreach ($part in ($v -split ';')) {
+            $t = $part.Trim()
+            if ($t -match '(?i)^cloudreve-session\s*=\s*(.+)$') { $v = $Matches[1].Trim(); break }
+        }
+    }
+    elseif ($v -match '(?i)^cloudreve-session\s*=\s*(.+)$') { $v = $Matches[1].Trim() }
+    if ($v.Length -lt 60) { return $null }
+    $b64 = $v.Replace('-', '+').Replace('_', '/')
+    switch ($b64.Length % 4) {
+        2 { $b64 += '==' }
+        3 { $b64 += '=' }
+        0 { }
+        default { return $null }   # 余 1：非法 base64
+    }
+    try { $bytes = [Convert]::FromBase64String($b64) } catch { return $null }
+    $sep = -1
+    for ($i = 0; $i -lt $bytes.Length; $i++) { if ($bytes[$i] -eq 0x7c) { $sep = $i; break } }
+    if ($sep -le 0) { return $null }
+    $second = -1
+    for ($i = $sep + 1; $i -lt $bytes.Length; $i++) { if ($bytes[$i] -eq 0x7c) { $second = $i; break } }
+    if ($second -le $sep + 1 -or $second -ge $bytes.Length - 1) { return $null }
+    $text = [Text.Encoding]::ASCII.GetString($bytes, 0, $sep)
+    if ($text -notmatch '^\d{10}$') { return $null }
+    $ts = [double]$text
+    if ($ts -lt 1262304000 -or $ts -gt 4102444800) { return $null }
+    return $ts
+}
+
+function Invoke-SessionAutoUpdate {
+    # 会话自动更新：credentials.H1111_SESSION 剩余寿命 ≤ session.autoUpdateDays（天）阈值时，
+    # 直接复用 scripts/auto-sync/tools/refresh-session.mjs（它自己会逐 profile 实测验活，
+    # 拿到的必然是登录态）从本机 Firefox 提取新会话，写回 config.json，本轮同步随即用新值。
+    # 失败（没 Firefox / 没登录态 / 超时）时记 24 小时冷却：期间不再反复尝试，
+    # 让同步按原样用旧会话跑 —— 该报错就报错；等用户在浏览器重新登录后自动恢复。
+    # 注意：本函数在 UI 线程同步执行（仅触发的轮次会阻塞几秒到一两分钟），换来的
+    # 是新会话能赶在本轮配置快照之前写好，worker 无需感知。
+    $days = 0
+    if (-not [int]::TryParse([string](Get-ConfigValue $script:Config 'session.autoUpdateDays' 0), [ref]$days)) { return }
+    if ($days -le 0) { return }
+    $failAtText = ''
+    if ($null -ne $script:State.sessionAutoUpdate) { $failAtText = [string]$script:State.sessionAutoUpdate.lastFailAt }
+    if ($failAtText) {
+        try {
+            if (((Get-Date) - [datetime]$failAtText).TotalHours -lt 24) {
+                Write-Log '会话自动更新：上次尝试失败未满 24 小时（冷却中），本轮跳过' 'DEBUG'
+                return
+            }
+        }
+        catch { }
+    }
+    $issued = Get-SessionIssuedAt ([string](Get-ConfigValue $script:Config 'credentials.H1111_SESSION' ''))
+    if ($null -ne $issued) {
+        $daysLeft = (($issued + 5184000) - [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) / 86400.0
+        if ($daysLeft -gt $days) { return }
+        Write-Log ('会话自动更新：会话剩余 {0:N1} 天 ≤ 阈值 {1} 天，尝试自动更新' -f $daysLeft, $days)
+    }
+    else { Write-Log '会话自动更新：当前会话缺失或无法解析，尝试自动更新' }
+
+    $nodePath = [string](Get-ConfigValue $script:Config 'runtime.nodePath' '')
+    if ([string]::IsNullOrWhiteSpace($nodePath)) { $nodePath = (Get-Command node.exe -ErrorAction Stop).Source }
+    if (-not (Test-Path -LiteralPath $nodePath -PathType Leaf)) { throw '配置的 Node.js 路径不存在' }
+    if (-not (Test-Path -LiteralPath $script:RefreshSessionPath -PathType Leaf)) { throw '找不到 tools/refresh-session.mjs' }
+
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $nodePath
+    $psi.Arguments = '"' + $script:RefreshSessionPath + '" --no-copy'
+    $psi.WorkingDirectory = $script:RepoRoot
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    $psi.StandardErrorEncoding = New-Object System.Text.UTF8Encoding($false)
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $psi
+    $outTask = $null
+    $errTask = $null
+    try {
+        if (-not $process.Start()) { throw '无法启动 node.exe' }
+        $outTask = $process.StandardOutput.ReadToEndAsync()
+        $errTask = $process.StandardError.ReadToEndAsync()
+        # refresh-session 对每个 profile 各有 20 秒验活超时，多 profile 时可能较慢，放宽到 120 秒
+        if (-not $process.WaitForExit(120000)) {
+            try { $process.Kill() } catch { }
+            throw '会话自动更新超时（120 秒）'
+        }
+        $stdout = [string]$outTask.Result
+        $stderr = [string]$errTask.Result
+        if ($process.ExitCode -ne 0) {
+            $lastLine = (($stderr + "`n" + $stdout) -split "`r?`n" | Where-Object { $_ -match '\S' } | Select-Object -Last 1)
+            $detail = Redact-Text ([string]$lastLine) 300
+            if ($detail) { throw ('refresh-session 失败（退出码 ' + $process.ExitCode + '）：' + $detail) }
+            throw ('refresh-session 失败（退出码 ' + $process.ExitCode + '）')
+        }
+        # 从 stdout 提取会话值：refresh-session 只把完整值单独打一行（纯 base64url 字符），
+        # 其余行（指纹等）都是打码过的，按特征匹配不会误取。
+        $cookie = ''
+        foreach ($line in ($stdout -split "`r?`n")) {
+            $t = $line.Trim()
+            if ($t -match '(?i)^cloudreve-session\s*=\s*(.+)$') { $t = $Matches[1].Trim() }
+            if ($t.Length -ge 60 -and $t -match '^[A-Za-z0-9_-]+$') { $cookie = $t; break }
+        }
+        if (-not $cookie) { throw 'refresh-session 输出里没有可识别的会话值' }
+        if ($null -eq (Get-SessionIssuedAt $cookie)) { throw '提取到的会话值无法解析签发时间，拒绝写入' }
+        Set-ConfigValue $script:Config 'credentials.H1111_SESSION' $cookie
+        if (-not (Save-Config)) { throw '写回 config.json 失败' }
+        $script:State.sessionAutoUpdate.lastFailAt = $null
+        Save-State
+        $masked = $cookie.Substring(0, 6) + '…' + $cookie.Substring($cookie.Length - 6) + '（共 ' + $cookie.Length + ' 字符）'
+        Write-Log ('会话自动更新：✅ 已更新会话 ' + $masked)
+        Build-TrayMenu
+    }
+    catch {
+        $script:State.sessionAutoUpdate.lastFailAt = (Get-Date).ToString('o')
+        Save-State
+        Write-Log ('会话自动更新：❌ ' + $_.Exception.Message + '；24 小时内不再尝试，同步按原样继续') 'WARN'
+    }
+    finally { $process.Dispose() }
+}
+
 function Start-SyncRound {
     if ($script:Running -or $script:ExitRequested) { return }
+    # 会话自动更新必须在打包配置快照之前执行，保证本轮 worker 用上新会话；
+    # 它内部已吞掉全部失败（记冷却、照旧同步），这里再兜一层防意外异常炸掉启动流程。
+    try { Invoke-SessionAutoUpdate } catch { Write-Log ('会话自动更新异常（忽略，继续同步）：' + $_.Exception.Message) 'WARN' }
     $power = $null
     try {
         $configSnapshot = $script:Config | ConvertTo-Json -Depth 20 -Compress
