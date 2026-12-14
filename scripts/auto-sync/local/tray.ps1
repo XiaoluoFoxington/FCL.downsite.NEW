@@ -669,16 +669,35 @@ function Build-ConfigMenu {
     param($Menu)
     $configRoot = New-SubMenu $Menu '配置'
 
-    $deployment = New-SubMenu $configRoot '部署'
+    # ================= 调度与启动 =================
+    # 代码实际执行位置：全部在 tray.ps1、round 外 —— 开机自启 / 启动后同步一次在
+    # Initialize-Tray，间隔与重试在调度计时器和 Finish-SyncRound，唤醒补跑在电源事件，
+    # 会话自动更新在每轮 Start-SyncRound 开始前（打包配置快照之前）。
+    # 这些不属于 round.ps1 的任何阶段，按用户要求单独成组。
+    $scheduling = New-SubMenu $configRoot '调度与启动'
     $startupChecked = Test-Path -LiteralPath $script:StartupShortcutPath
-    [void](New-MenuItem $deployment '开机自启' @{ Kind = 'startup' } $true $startupChecked)
-    $appearance = New-SubMenu $deployment '托盘外观'
+    [void](New-MenuItem $scheduling '开机自启' @{ Kind = 'startup' } $true $startupChecked)
+    Add-ConfigToggle $scheduling '启动后同步一次' 'startup.runOnStart'
+    Add-NumberConfigItem $scheduling '设定间隔' 'scheduler.intervalMinutes' '同步间隔' '分钟' 1 1440 'min'
+    Add-NumberConfigItem $scheduling '设定预期失败重试' 'scheduler.expectedFailureRetryMinutes' '预期失败重试间隔' '分钟（0 = 关闭，用正常间隔）' 0 60 'min' '关闭'
+    Add-ConfigToggle $scheduling '唤醒后补跑' 'scheduler.catchUpOnWake'
+    $sessionMenu = New-SubMenu $scheduling '会话自动更新'
+    # H1111_SESSION 剩余寿命降到阈值以下时，自动复用 tools/refresh-session.mjs 从本机
+    # Firefox 提取新登录态写回配置；关闭（0）则完全不干预。失败有 24 小时冷却。
+    Add-ConfigRadio $sessionMenu '关闭' 'session.autoUpdateDays' '0'
+    Add-ConfigRadio $sessionMenu '剩 30 天时' 'session.autoUpdateDays' '30'
+    Add-ConfigRadio $sessionMenu '剩 10 天时' 'session.autoUpdateDays' '10'
+    Add-ConfigRadio $sessionMenu '剩 1 天时' 'session.autoUpdateDays' '1'
+
+    # ================= 托盘外观 =================
+    # 纯 UI（图标选择与合成），不参与同步流程。
+    $appearance = New-SubMenu $configRoot '托盘外观'
     $icon = New-SubMenu $appearance '图标'
     [void](New-MenuItem $icon '选择图片…' @{ Kind = 'select-icon' })
     [void](New-MenuItem $icon '重置' @{ Kind = 'reset-icon' })
-    Add-ConfigToggle $deployment '启动后同步一次' 'startup.runOnStart'
-    Add-TextConfigItem $deployment '设定Node.js路径' 'runtime.nodePath' 'Node.js 路径' 'node.exe 路径（留空自动查找）' $false '自动'
 
+    # ================= 准备阶段 =================
+    # round.ps1：Start-WifiPreparation（连 WiFi 之后才做 GH 检查，check 已独立成阶段）。
     $prepare = New-SubMenu $configRoot '准备阶段'
     $wifi = New-SubMenu $prepare '无网时连指定WiFi'
     Add-ConfigToggle $wifi '总开关' 'wifi.enabled'
@@ -687,11 +706,15 @@ function Build-ConfigMenu {
     Add-ConfigToggle $wifi '优先使用已保存密码' 'wifi.useSavedFirst'
     Add-ConfigToggle $wifi '不检查网络，总是连' 'wifi.alwaysConnect'
     Add-ConfigToggle $wifi '失败时跳过整次' 'wifi.skipOnFailure'
-    $check = New-SubMenu $prepare 'GH可达性检查'
+
+    # ================= check阶段 =================
+    # round.ps1 的独立阶段（GitHub 可达性探测）；原先收在「准备阶段」下属于历史包袱。
+    $check = New-SubMenu $configRoot 'check阶段'
     Add-ConfigToggle $check '总开关' 'stages.check.enabled'
     Add-NumberConfigItem $check '设定尝试次数' 'stages.check.attempts' 'GitHub 检查尝试次数' '次数' 1 10 '次'
     Add-NumberConfigItem $check '设定尝试间隔' 'stages.check.waitSeconds' 'GitHub 检查重试间隔' '秒' 0 60 '秒' '不等待'
 
+    # ================= pull阶段 =================
     $pull = New-SubMenu $configRoot 'pull阶段'
     Add-ConfigToggle $pull '跳过此阶段' 'stages.pull.enabled' $true
     $rebase = New-SubMenu $pull '变基模式'
@@ -699,14 +722,18 @@ function Build-ConfigMenu {
     Add-ConfigRadio $rebase 'ff-only' 'stages.pull.strategy' 'ff-only'
     Add-NumberConfigItem $pull '设定超时' 'runtime.pullTimeoutMinutes' 'Pull 阶段超时' '分钟' 1 1440 'min'
 
+    # ================= sync阶段 =================
+    # round.ps1：Invoke-NodeSync —— node.exe 的查找就发生在这里，Node.js 路径归本阶段。
     $sync = New-SubMenu $configRoot 'sync阶段'
     Add-ConfigToggle $sync '跳过此阶段' 'stages.sync.enabled' $true
+    Add-TextConfigItem $sync '设定Node.js路径' 'runtime.nodePath' 'Node.js 路径' 'node.exe 路径（留空自动查找）' $false '自动'
     Add-TextConfigItem $sync '设定H1111_SESSION' 'credentials.H1111_SESSION' 'H1111_SESSION' '会话 Cookie' $true
     Add-TextConfigItem $sync '设定H1111_USER' 'credentials.H1111_USER' 'H1111_USER' '用户名'
     Add-TextConfigItem $sync '设定H1111_PASSWORD' 'credentials.H1111_PASSWORD' 'H1111_PASSWORD' '密码' $true
     Add-TextConfigItem $sync '设定GH_TOKEN' 'credentials.GH_TOKEN' 'GH_TOKEN' '只读 Token' $true
     Add-NumberConfigItem $sync '设定超时' 'runtime.syncTimeoutMinutes' 'Sync 阶段超时' '分钟' 1 1440 'min'
 
+    # ================= commit阶段 =================
     $commit = New-SubMenu $configRoot 'commit阶段'
     Add-ConfigToggle $commit '跳过此阶段' 'stages.commit.enabled' $true
     $identity = New-SubMenu $commit 'git身份'
@@ -716,12 +743,16 @@ function Build-ConfigMenu {
     Add-TextConfigItem $identity '设定自定义用户名' 'stages.commit.userName' 'Git 用户名' '用户名'
     Add-TextConfigItem $identity '设定自定义邮箱' 'stages.commit.userEmail' 'Git 邮箱' '邮箱'
 
+    # ================= push阶段 =================
     $push = New-SubMenu $configRoot 'push阶段'
     Add-ConfigToggle $push '跳过此阶段' 'stages.push.enabled' $true
     Add-ConfigToggle $push '有未提交改动时跳过此阶段' 'stages.push.skipIfDirty'
     Add-TextConfigItem $push '设定PUSH_TOKEN' 'credentials.PUSH_TOKEN' 'PUSH_TOKEN' '推送 Token' $true
     Add-NumberConfigItem $push '设定超时' 'runtime.pushTimeoutMinutes' 'Push 阶段超时' '分钟' 1 1440 'min'
 
+    # ================= 结束阶段 =================
+    # 断开 WiFi 在 round.ps1 的 finally（Complete-WifiPreparation）；通知在托盘收到
+    # 本轮结果后弹出；失败日志捕获在 round 末尾（Save-ErrorCaptureLog）—— 均为收尾动作。
     $finish = New-SubMenu $configRoot '结束阶段'
     $disconnect = New-SubMenu $finish '断开指定WiFi'
     Add-ConfigToggle $disconnect '同步后断开指定WiFi' 'wifi.disconnectAfter'
@@ -744,24 +775,16 @@ function Build-ConfigMenu {
     $language = New-SubMenu $notifications '通知语言'
     Add-ConfigRadio $language '中文' 'notifications.language' 'zh'
     Add-ConfigRadio $language 'English' 'notifications.language' 'en'
-
-    Add-NumberConfigItem $configRoot '设定间隔' 'scheduler.intervalMinutes' '同步间隔' '分钟' 1 1440 'min'
-    Add-NumberConfigItem $configRoot '设定预期失败重试' 'scheduler.expectedFailureRetryMinutes' '预期失败重试间隔' '分钟（0 = 关闭，用正常间隔）' 0 60 'min' '关闭'
-    Add-ConfigToggle $configRoot '唤醒后补跑' 'scheduler.catchUpOnWake'
-    $sessionMenu = New-SubMenu $configRoot '会话自动更新'
-    # H1111_SESSION 剩余寿命降到阈值以下时，自动复用 tools/refresh-session.mjs 从本机
-    # Firefox 提取新登录态写回配置；关闭（0）则完全不干预。失败有 24 小时冷却。
-    Add-ConfigRadio $sessionMenu '关闭' 'session.autoUpdateDays' '0'
-    Add-ConfigRadio $sessionMenu '剩 30 天时' 'session.autoUpdateDays' '30'
-    Add-ConfigRadio $sessionMenu '剩 10 天时' 'session.autoUpdateDays' '10'
-    Add-ConfigRadio $sessionMenu '剩 1 天时' 'session.autoUpdateDays' '1'
-    $misc = New-SubMenu $configRoot '杂项'
-    Add-NumberConfigItem $misc '设定日志保留天数' 'logging.retentionDays' '日志保留天数' '天数（0 = 永久）' 0 3650 '天' '永久'
-    $errorCapture = New-SubMenu $misc '失败日志捕获'
+    $errorCapture = New-SubMenu $finish '失败日志捕获'
     Add-ConfigToggle $errorCapture '总开关' 'logging.errorCapture.enabled'
     Add-ConfigToggle $errorCapture '捕获预期失败' 'logging.errorCapture.captureExpectedFailure'
     Add-ConfigToggle $errorCapture '捕获其他失败' 'logging.errorCapture.captureOtherFailures'
     Add-ConfigToggle $errorCapture '跟随日志保留天数清理' 'logging.errorCapture.followRetention'
+
+    # ================= 杂项 =================
+    # 日志保留清理在托盘侧定期执行（启动时与每轮结束后）；锁定密码只作用于托盘菜单。
+    $misc = New-SubMenu $configRoot '杂项'
+    Add-NumberConfigItem $misc '设定日志保留天数' 'logging.retentionDays' '日志保留天数' '天数（0 = 永久）' 0 3650 '天' '永久'
     Add-TextConfigItem $misc '设定锁定密码' 'security.lockPassword' '锁定密码' '密码' $true
 }
 
