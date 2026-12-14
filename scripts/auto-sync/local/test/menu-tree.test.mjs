@@ -88,23 +88,39 @@ test('真实菜单树：浏览只含配置文件与日志文件夹', { skip: SKI
   assert.deepEqual(childrenOf(tree, '浏览'), ['配置文件', '日志文件夹']);
 });
 
-test('真实菜单树：部署 → 托盘外观 → 图标 保留嵌套', { skip: SKIP }, () => {
+test('真实菜单树：托盘外观 → 图标 保留嵌套，调度项收进「调度与启动」', { skip: SKIP }, () => {
   const tree = readMenuTree();
-  assert.deepEqual(childrenOf(tree, '配置/部署/托盘外观/图标'), ['选择图片…', '重置']);
+  assert.deepEqual(childrenOf(tree, '配置/托盘外观/图标'), ['选择图片…', '重置']);
 
-  const deployment = childrenOf(tree, '配置/部署');
-  assert.ok(deployment.includes('开机自启'), '部署下缺「开机自启」');
-  assert.ok(deployment.includes('启动后同步一次'), '部署下缺「启动后同步一次」');
-  // 图标项不得被平铺到「部署」层
-  assert.ok(!deployment.includes('选择图片…'), '「选择图片…」不应平铺在部署下');
-  assert.ok(!deployment.includes('重置'), '「重置」不应平铺在部署下');
+  const scheduling = childrenOf(tree, '配置/调度与启动');
+  assert.ok(scheduling.includes('开机自启'), '调度与启动下缺「开机自启」');
+  assert.ok(scheduling.includes('启动后同步一次'), '调度与启动下缺「启动后同步一次」');
+  // 图标项不得被平铺到「托盘外观」层
+  assert.ok(!scheduling.includes('选择图片…'), '「选择图片…」不应出现在「调度与启动」下');
+  assert.ok(!scheduling.includes('重置'), '「重置」不应出现在「调度与启动」下');
+  // 旧的「部署」分组已按执行位置拆散，不应再存在
+  assert.equal(childrenOf(tree, '配置/部署'), null, '「部署」分组应已移除');
+});
+
+test('真实菜单树：调度与启动收纳全部 tray 侧（round 外）配置', { skip: SKIP }, () => {
+  const tree = readMenuTree();
+  const scheduling = childrenOf(tree, '配置/调度与启动');
+  assert.deepEqual(
+    scheduling,
+    ['开机自启', '启动后同步一次', '设定间隔', '设定预期失败重试', '唤醒后补跑', '会话自动更新'],
+    '调度与启动下应依次为：开机自启 / 启动后同步一次 / 间隔 / 预期失败重试 / 唤醒补跑 / 会话自动更新',
+  );
+  assert.deepEqual(
+    childrenOf(tree, '配置/调度与启动/会话自动更新'),
+    ['关闭', '剩 30 天时', '剩 10 天时', '剩 1 天时'],
+  );
 });
 
 test('真实菜单树：准备阶段保留「无网时连指定WiFi」外层', { skip: SKIP }, () => {
   const tree = readMenuTree();
   const prepare = childrenOf(tree, '配置/准备阶段');
-  // WiFi 在前，GH 可达性检查（连接 WiFi 之后）在后
-  assert.deepEqual(prepare, ['无网时连指定WiFi', 'GH可达性检查'], '准备阶段下应有 WiFi 外套与 GH 检查两个子菜单');
+  // GH 检查在 round.ps1 里是独立 check 阶段，已移出准备阶段
+  assert.deepEqual(prepare, ['无网时连指定WiFi'], '准备阶段下应只剩 WiFi 外套');
 
   const wifi = childrenOf(tree, '配置/准备阶段/无网时连指定WiFi');
   assert.ok(wifi.includes('总开关'), 'WiFi 设置缺「总开关」');
@@ -115,16 +131,15 @@ test('真实菜单树：准备阶段保留「无网时连指定WiFi」外层', {
   assert.ok(wifi.includes('失败时跳过整次'), '缺「失败时跳过整次」');
 });
 
-test('真实菜单树：GH可达性检查收在准备阶段、位于WiFi之后', { skip: SKIP }, () => {
+test('真实菜单树：GH可达性检查升为独立 check阶段', { skip: SKIP }, () => {
   const tree = readMenuTree();
   const all = flatten(tree);
 
-  // GH 检查是「准备阶段」里的第二个子菜单（连接 WiFi 之后），不得平铺到配置顶层或部署阶段
-  assert.ok(all.includes('配置/准备阶段/GH可达性检查'), '缺少「配置/准备阶段/GH可达性检查」');
-  assert.ok(!all.includes('配置/GH可达性检查'), 'GH 检查不应平铺在配置顶层');
-  assert.ok(all.includes('配置/准备阶段/GH可达性检查/总开关'), 'GH检查缺「总开关」');
-  assert.ok(hasChildStartingWith(tree, '配置/准备阶段/GH可达性检查', '设定尝试次数'), 'GH检查缺「设定尝试次数」');
-  assert.ok(hasChildStartingWith(tree, '配置/准备阶段/GH可达性检查', '设定尝试间隔'), 'GH检查缺「设定尝试间隔」');
+  // round.ps1 里 check 是独立阶段，菜单不再嵌在「准备阶段」下
+  assert.ok(all.includes('配置/check阶段/总开关'), 'check阶段缺「总开关」');
+  assert.ok(hasChildStartingWith(tree, '配置/check阶段', '设定尝试次数'), 'check阶段缺「设定尝试次数」');
+  assert.ok(hasChildStartingWith(tree, '配置/check阶段', '设定尝试间隔'), 'check阶段缺「设定尝试间隔」');
+  assert.ok(!all.includes('配置/准备阶段/GH可达性检查'), 'GH 检查不应再收在准备阶段下');
 });
 
 test('真实菜单树：各阶段与结束阶段的层级', { skip: SKIP }, () => {
@@ -135,6 +150,7 @@ test('真实菜单树：各阶段与结束阶段的层级', { skip: SKIP }, () =
   assert.ok(all.includes('配置/pull阶段'), 'pull 阶段标题应为「pull阶段」');
   assert.ok(all.includes('配置/pull阶段/变基模式/rebase'));
   assert.ok(all.includes('配置/pull阶段/变基模式/ff-only'));
+  assert.ok(hasChildStartingWith(tree, '配置/sync阶段', '设定Node.js路径'), 'Node.js 路径应在 sync阶段（Invoke-NodeSync 里查找 node）');
   assert.ok(hasChildStartingWith(tree, '配置/sync阶段', '设定H1111_SESSION'));
   assert.ok(hasChildStartingWith(tree, '配置/sync阶段', '设定GH_TOKEN'));
   assert.ok(all.includes('配置/commit阶段/git身份/GHA'));
@@ -146,10 +162,22 @@ test('真实菜单树：各阶段与结束阶段的层级', { skip: SKIP }, () =
   assert.deepEqual(childrenOf(tree, '配置/结束阶段/通知/累积模式设置/内部错误处理'), ['总是弹出', '不弹出']);
   assert.deepEqual(childrenOf(tree, '配置/结束阶段/通知/通知语言'), ['中文', 'English']);
 
+  // 失败日志捕获在 round 末尾（Save-ErrorCaptureLog）执行，归结束阶段
+  assert.deepEqual(
+    childrenOf(tree, '配置/结束阶段/失败日志捕获'),
+    ['总开关', '捕获预期失败', '捕获其他失败', '跟随日志保留天数清理'],
+  );
+
+  // 杂项只剩托盘侧的日志保留与锁定密码
+  const misc = childrenOf(tree, '配置/杂项');
+  assert.equal(misc.length, 2, '杂项应只有日志保留天数与锁定密码两项');
   assert.ok(hasChildStartingWith(tree, '配置/杂项', '设定日志保留天数'));
   assert.ok(hasChildStartingWith(tree, '配置/杂项', '设定锁定密码'));
-  assert.ok(hasChildStartingWith(tree, '配置', '设定间隔'));
-  assert.ok(hasChildStartingWith(tree, '配置', '设定预期失败重试'));
+
+  // 间隔类配置已收进「调度与启动」，不得平铺在配置顶层
+  assert.ok(hasChildStartingWith(tree, '配置/调度与启动', '设定间隔'));
+  assert.ok(hasChildStartingWith(tree, '配置/调度与启动', '设定预期失败重试'));
+  assert.ok(!hasChildStartingWith(tree, '配置', '设定间隔'), '「设定间隔」不应平铺在配置顶层');
 });
 
 test('真实菜单树：首次启动不显示上次同步信息', { skip: SKIP }, () => {
