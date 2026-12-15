@@ -102,8 +102,26 @@ export async function createSafeContent(rawContent, { type = 'html', baseUrl } =
   // 此处是唯一允许写入 innerHTML 的边界：输入已经经过 DOMPurify 净化。
   template.innerHTML = cleanHtml;
   rewriteUrls(template.content, baseUrl);
+  if (type === 'md') enhanceMarkdownTables(template.content);
   window.mdui?.mutation();
   return template.content;
+}
+
+/**
+ * 给 Markdown 渲染出的表格补上 MDUI 表格类与横向滚动容器。
+ * marked 只产出裸 <table>，没有 .mdui-table / .mdui-table-fluid，
+ * 落不到站点已有的表格样式（边框、深色适配、滚动阴影）上。
+ * @param {DocumentFragment} root 已净化的内容根节点
+ */
+function enhanceMarkdownTables(root) {
+  root.querySelectorAll('table').forEach((table) => {
+    table.classList.add('mdui-table');
+    if (table.parentElement?.classList.contains('mdui-table-fluid')) return;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'mdui-table-fluid';
+    table.replaceWith(wrapper);
+    wrapper.appendChild(table);
+  });
 }
 
 /**
