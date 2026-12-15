@@ -5,7 +5,8 @@
 //   ② 结构清晰的缩进     → 树形前缀由 logger 按嵌套自动推导，调用方不手写空格
 //   ③ 保留提交正文带日志 → 作用域内自动收集正文行，供 commit body 使用
 //   ④ 不在末尾重复整份日志
-//   ⑤ 每行不带时间戳（GitHub Actions 自带每行时间）
+//   ⑤ 默认每行不带时间戳（GitHub Actions 自带每行时间）；本地托盘设置
+//      AUTO_SYNC_LOG_TIMESTAMPS=1 时自动加 [yyyy-MM-dd HH:mm:ss.SSS] 前缀
 //   ⑥ 不用 ::group:: 折叠分组
 //
 // 三个互不重复的输出面：
@@ -85,6 +86,14 @@ export function mdCell(v) {
 export function errText(e) {
   if (!e) return '未知错误';
   return String(e.message || e).replace(/\s*\n+\s*/g, ' / ').trim() || '未知错误';
+}
+
+// 本地运行日志用时间戳（GHA 自带时间，不启用）
+function localTimestamp() {
+  const d = new Date();
+  const p = (n, width = 2) => String(n).padStart(width, '0');
+  return `[${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ` +
+    `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}]`;
 }
 
 // ============================ 作用域 ============================
@@ -205,8 +214,13 @@ export class Scope {
 // ============================ Logger ============================
 
 export class Logger {
-  constructor({ echo = true, rootTitle = null } = {}) {
+  constructor({
+    echo = true,
+    rootTitle = null,
+    timestamps = process.env.AUTO_SYNC_LOG_TIMESTAMPS === '1',
+  } = {}) {
     this.echo = echo;
+    this.timestamps = timestamps;
     this.lines = [];        // run 日志全文（供测试/导出；绝不二次输出）
     this.summaryRows = [];  // GITHUB_STEP_SUMMARY 行
     this.failed = false;
@@ -251,8 +265,9 @@ export class Logger {
             : `${deep}├─ `;
     for (const seg of text.split('\n')) {
       const rendered = (pre + seg).replace(/\s+$/, '');
-      this.lines.push(rendered);
-      if (this.echo) process.stdout.write(rendered + '\n');
+      const output = this.timestamps ? `${localTimestamp()} ${rendered}` : rendered;
+      this.lines.push(output);
+      if (this.echo) process.stdout.write(output + '\n');
     }
     if (level === 'fail') this.failed = true;
     if (level === 'warn') this.warned = true;

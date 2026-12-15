@@ -223,7 +223,7 @@ fdn-autosync-tray
     跳过此阶段（勾选）
     变基模式 > rebase / ff-only
     设定超时(10min)…
-  sync阶段 > 跳过此阶段 / 设定H1111_SESSION… / 设定GH_TOKEN… / 设定超时…
+  sync阶段 > 跳过此阶段 / 设定GitHub拉取尝试次数(2次)… / 设定H1111_SESSION… / 设定GH_TOKEN… / 设定超时…
   commit阶段 >
     跳过此阶段（勾选）
     git身份 > GHA / 默认 / 自定义 / 设定自定义用户名… / 设定自定义邮箱…
@@ -250,7 +250,7 @@ fdn-autosync-tray
 锁定**不隐藏状态、不影响定时同步、不影响图标角标**，只是把「改配置/暂停/重启/退出/开目录」等操作挡住；
 锁定权限由宿主隐藏菜单项保证（旧 Node 常驻协议已不再是运行路径）。
 
-「查看详细状态」是**只读**子菜单：三行统计（**累计** / **自此次启动** / **自上次通知**——「自此次启动」只统计当前托盘进程，重启后从零开始）+ 上次消息、耗时、同步量与最近一轮各阶段结论，**不含任何 Token / Cookie / 密码**。
+「查看详细状态」是**只读**子菜单：三行统计（**累计** / **自此次启动** / **自上次通知**——「自此次启动」只统计当前托盘进程，重启后从零开始）+ **SESSION 详细信息**（剩余天数、签发/到期时间、脱敏指纹、自动更新状态）+ GitHub Token 是否已设定 + 上次消息、耗时、同步量（含是否已提交/已推送）与最近一轮各阶段结论，**不含任何 Token / Cookie / 密码原文**。
 
 ### 图标与角标
 
@@ -277,7 +277,7 @@ fdn-autosync-tray
   "stages": {
     "check":  { "enabled": true, "attempts": 3, "waitSeconds": 5 },
     "pull":   { "enabled": true, "strategy": "rebase" },
-    "sync":   { "enabled": true },
+    "sync":   { "enabled": true, "githubAttempts": 2 },
     "commit": { "enabled": true, "identityMode": "gha", "userName": "", "userEmail": "" },
     "push":   { "enabled": true, "skipIfDirty": false }
   },
@@ -308,6 +308,7 @@ fdn-autosync-tray
 | stages.check | `enabled` / `attempts` / `waitSeconds` | 开 / `3` / `5` | **准备阶段、连接 WiFi 之后**的 GitHub 可达性检查：探测 `github.com:443` 的 TCP + HTTPS；有网但 GH 不可达 → 本轮记为「预期失败」并跳过 pull/sync/commit/push；无网 → 普通失败。重试 `attempts` 次、每次间隔 `waitSeconds` 秒 |
 | stages.pull | `enabled` / `strategy` | 开 / `rebase` | 是否同步前拉取、策略 `rebase` 或 `ff-only` |
 | stages.sync | `enabled` | 开 | 是否执行 `sync.mjs`（关掉 = 只跑 Git 阶段，调试用） |
+| stages.sync | `githubAttempts` | `2` | GitHub Releases 拉取最多尝试次数（含首次，`1` = 不重试）；仅传输层错误/5xx 会重试，两次之间等 2 秒，单次请求超时 20 秒 |
 | stages.commit | `enabled` / `identityMode` / `userName` / `userEmail` | 开 / `gha` | 身份：`gha` = `github-actions[bot]`（与 GHA 一致）/ `default` = 本机 git 配置 / `custom` = 下面两项（只作用于本仓库提交，不写 `--global`） |
 | stages.push | `enabled` | 开 | 是否推送；关掉时提交只留在本地 |
 | stages.push | `skipIfDirty` | 关 | Push 前若工作区又出现未提交改动，则跳过 Push |
@@ -342,7 +343,8 @@ Prepare（检查工作区，必要时连 WiFi，随后做 GitHub 可达性检查
 
 - `success`：有新内容/新版本，且本轮提交或推送成功
 - `up-to-date`：检查成功但没有需要更新的内容
-- `expected-failure`：**预期失败**——GH 可达性检查发现 GitHub 不可达但网络连接正常
+- `expected-failure`：**预期失败**——GH 可达性检查发现 GitHub 不可达但网络连接正常，
+  或 Sync 阶段 GitHub Releases 拉取出现网络层错误（如 `fetch failed`）且本机网络正常
   （GFW 间歇性阻断，是环境问题不是故障；托盘绿叉，可按 `expectedFailureRetryMinutes` 提前重试）
 - `failure`：网络 / 远端 / 网盘 API / Git 等普通业务失败（含无网时 GH 不可达、用户取消，取消绝不记成成功）
 - `internal-error`：程序自身异常、配置或状态损坏、关键依赖缺失
@@ -388,8 +390,10 @@ GitHub 是否可达由准备阶段（连接 WiFi 之后）的可达性检查单�
 - **锁定**只限制 UI 操作，不是系统级安全边界（能读文件/结束进程的人照样能绕过）；**锁定后仍能看状态、
   仍能立即同步、仍能解锁、仍能开日志文件夹**，但不能改配置/暂停/重启/退出/开项目目录
 - 日志：`local/logs/<yyyy>/<MM>/<dd>/run.log`（业务，所有轮共用）、同目录 `tray.log`（宿主 + 子进程 stderr），
-  以及**每轮一个的独立运行日志** `run-<轮次>-<时刻>.log`（本轮的阶段开关、GH 探测细节、
-  **sync.mjs 的完整 stdout/stderr 原文**——此前 stdout 直接丢弃，事后无法追查；每行写入前仍会脱敏）。
+  以及**每轮一个的独立运行日志** `run-<HHmmss>.log`（按开始时刻命名，托盘重启后仍按时间自然排序；
+  同秒冲突追加 `-2`；本轮的阶段开关、GH 探测细节、**sync.mjs 的完整 stdout/stderr 原文**——
+  stdout 在本地模式下每行自动加 `[yyyy-MM-dd HH:mm:ss.SSS]` 时间戳，写入前仍会脱敏）。
+  菜单「浏览 → 日志文件夹」与锁定时「浏览日志文件夹」直接打开今日目录（不存在则自动创建）。
   行格式 `[时间] [级别] [模块] 消息`，凭据、`ghp_...`、`Bearer ...`、`cloudreve-session` 一律变 `***`；
   按天目录存放，随「日志保留天数」一起清理
 - 状态：`local/state.json`（少量必要数据：锁定/暂停/运行次数/上次结果/下次时间/累计统计），原子保存，损坏会备份并恢复默认

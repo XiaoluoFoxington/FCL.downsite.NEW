@@ -141,7 +141,7 @@ function New-DefaultConfig {
         stages = [pscustomobject]@{
             check = [pscustomobject]@{ enabled = $true; attempts = 3; waitSeconds = 5 }
             pull = [pscustomobject]@{ enabled = $true; strategy = 'rebase' }
-            sync = [pscustomobject]@{ enabled = $true }
+            sync = [pscustomobject]@{ enabled = $true; githubAttempts = 2 }
             commit = [pscustomobject]@{ enabled = $true; identityMode = 'gha'; userName = ''; userEmail = '' }
             push = [pscustomobject]@{ enabled = $true; skipIfDirty = $false }
         }
@@ -500,6 +500,20 @@ function Show-TextInput {
 
 function Open-Path { param([string]$Path) if (Test-Path -LiteralPath $Path) { Start-Process -FilePath 'explorer.exe' -ArgumentList @($Path) } else { Show-ErrorMessage ('路径不存在：' + $Path) } }
 
+function Get-TodayLogsDir {
+    $now = Get-Date
+    $folder = Join-Path (Join-Path (Join-Path (Join-Path $script:LogsDir $now.ToString('yyyy')) $now.ToString('MM')) $now.ToString('dd')) ''
+    if (-not (Test-Path -LiteralPath $folder -PathType Container)) {
+        [void][IO.Directory]::CreateDirectory($folder)
+    }
+    return $folder
+}
+
+function Open-TodayLogsDir {
+    try { Open-Path (Get-TodayLogsDir) }
+    catch { Show-ErrorMessage ('无法打开今日日志目录：' + $_.Exception.Message) }
+}
+
 function Install-StartupShortcut {
     $shell = $null
     $shortcut = $null
@@ -568,6 +582,7 @@ function Invoke-MenuItemAction {
         'lock' { Lock-Tray }
         'unlock' { Unlock-Tray }
         'open-path' { Open-Path ([string]$Tag.Path) }
+        'open-today-logs' { Open-TodayLogsDir }
         'restart' { Request-Shutdown $true }
         'exit' { Request-Shutdown $false }
     }
@@ -726,6 +741,7 @@ function Build-ConfigMenu {
     # round.ps1：Invoke-NodeSync —— node.exe 的查找就发生在这里，Node.js 路径归本阶段。
     $sync = New-SubMenu $configRoot 'sync阶段'
     Add-ConfigToggle $sync '跳过此阶段' 'stages.sync.enabled' $true
+    Add-NumberConfigItem $sync '设定GitHub拉取尝试次数' 'stages.sync.githubAttempts' 'GitHub 拉取尝试次数' '次数（含首次，1 = 不重试）' 1 20 '次'
     Add-TextConfigItem $sync '设定Node.js路径' 'runtime.nodePath' 'Node.js 路径' 'node.exe 路径（留空自动查找）' $false '自动'
     Add-TextConfigItem $sync '设定H1111_SESSION' 'credentials.H1111_SESSION' 'H1111_SESSION' '会话 Cookie' $true
     Add-TextConfigItem $sync '设定H1111_USER' 'credentials.H1111_USER' 'H1111_USER' '用户名'
@@ -803,6 +819,44 @@ function Get-TrayMenuTree {
     return $tree
 }
 
+function Get-SessionInfoLines {
+    $lines = @()
+    $raw = ([string](Get-ConfigValue $script:Config 'credentials.H1111_SESSION' '')).Trim()
+    if ([string]::IsNullOrEmpty($raw)) {
+        $lines += 'SESSION：未设定'
+    }
+    else {
+        $issued = Get-SessionIssuedAt $raw
+        if ($null -eq $issued) {
+            $lines += ('SESSION：已设定（共 {0} 字符），但无法解析签发时间' -f $raw.Length)
+        }
+        else {
+            $expires = [double]$issued + 5184000
+            $nowSec = [double][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+            $secondsLeft = $expires - $nowSec
+            $fmt = {
+                param([double]$Sec)
+                [DateTimeOffset]::FromUnixTimeSeconds([long]$Sec).ToOffset([TimeSpan]::FromHours(8)).ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+            }
+            $issuedText = & $fmt $issued
+            $expiresText = & $fmt $expires
+            if ($secondsLeft -ge 0) { $remainText = ('剩余 {0:N1} 天' -f ($secondsLeft / 86400.0)) }
+            else { $remainText = ('已过期 {0:N1} 天' -f ([math]::Abs($secondsLeft) / 86400.0)) }
+            $fingerprint = if ($raw.Length -le 16) { $raw.Substring(0, [math]::Min(4, $raw.Length)) + '…' } else { $raw.Substring(0, 6) + '…' + $raw.Substring($raw.Length - 6) }
+            $lines += ('SESSION：{0}（签发 {1}｜到期 {2}，按 60 天有效期推算）' -f $remainText, $issuedText, $expiresText)
+            $lines += ('SESSION 指纹：{0}（共 {1} 字符）' -f $fingerprint, $raw.Length)
+        }
+    }
+    $autoDays = 0
+    if (-not [int]::TryParse([string](Get-ConfigValue $script:Config 'session.autoUpdateDays' 0), [ref]$autoDays)) { $autoDays = 0 }
+    $autoText = if ($autoDays -le 0) { '关闭' } else { ('剩余 ≤ {0} 天时自动更新' -f $autoDays) }
+    $failAt = ''
+    if ($null -ne $script:State.sessionAutoUpdate) { $failAt = [string](Get-ConfigValue $script:State.sessionAutoUpdate 'lastFailAt' '') }
+    if ($failAt) { $autoText += ('；上次失败 ' + $failAt + '（24 小时内不再尝试）') }
+    $lines += ('SESSION 自动更新：' + $autoText)
+    return $lines
+}
+
 function Add-DetailSubMenu {
     param($Menu)
     $detail = New-SubMenu $Menu '详细状态'
@@ -817,6 +871,14 @@ function Add-DetailSubMenu {
         }
         New-InfoItem $detail $notifLine
     }
+    Add-Separator $detail
+    foreach ($line in @(Get-SessionInfoLines)) { New-InfoItem $detail $line }
+    if (-not [string]::IsNullOrWhiteSpace([string](Get-ConfigValue $script:Config 'credentials.GH_TOKEN' ''))) {
+        New-InfoItem $detail 'GitHub Token：已设定'
+    }
+    else {
+        New-InfoItem $detail 'GitHub Token：未设定（匿名限额 60 次/时，可能限流）'
+    }
     if ($null -eq $script:State.lastRun) {
         Add-Separator $detail
         New-InfoItem $detail '尚无同步记录'
@@ -829,7 +891,9 @@ function Add-DetailSubMenu {
     if ($durationMs -gt 0) { New-InfoItem $detail ('上次耗时：{0:N1} 秒' -f ($durationMs / 1000.0)) }
     $stats = Get-ConfigValue $script:State.lastRun 'stats' $null
     if ($null -ne $stats) {
-        New-InfoItem $detail ('上次同步：{0} 个资源，{1} 个版本' -f [int](Get-ConfigValue $stats 'resources' 0), [int](Get-ConfigValue $stats 'versions' 0))
+        $commitText = if ([bool](Get-ConfigValue $script:State.lastRun 'committed' $false)) { '已提交' } else { '未提交' }
+        $pushText = if ([bool](Get-ConfigValue $script:State.lastRun 'pushed' $false)) { '已推送' } else { '未推送' }
+        New-InfoItem $detail ('上次同步：{0} 个资源，{1} 个版本（{2}，{3}）' -f [int](Get-ConfigValue $stats 'resources' 0), [int](Get-ConfigValue $stats 'versions' 0), $commitText, $pushText)
     }
     $lastStages = @(Get-ConfigValue $script:State.lastRun 'stages' @())
     if ($lastStages.Count -gt 0) {
@@ -887,7 +951,8 @@ function Build-TrayMenu {
         Add-DetailSubMenu $menu
         [void](New-MenuItem $menu '立即同步' @{ Kind = 'sync-now' } (-not $script:Running))
         [void](New-MenuItem $menu '解锁' @{ Kind = 'unlock' })
-        [void](New-MenuItem $menu '浏览日志文件夹' @{ Kind = 'open-path'; Path = $script:LogsDir })
+        [void](New-MenuItem $menu '浏览日志文件夹' @{ Kind = 'open-today-logs' })
+        Update-TrayTooltip
         return
     }
 
@@ -900,12 +965,13 @@ function Build-TrayMenu {
 
     $browse = New-SubMenu $menu '浏览'
     [void](New-MenuItem $browse '配置文件' @{ Kind = 'open-path'; Path = $script:ConfigPath })
-    [void](New-MenuItem $browse '日志文件夹' @{ Kind = 'open-path'; Path = $script:LogsDir })
+    [void](New-MenuItem $browse '日志文件夹' @{ Kind = 'open-today-logs' })
     Add-Separator $menu
     Build-ConfigMenu $menu
     Add-Separator $menu
     [void](New-MenuItem $menu '重启' @{ Kind = 'restart' })
     [void](New-MenuItem $menu '退出' @{ Kind = 'exit' })
+    Update-TrayTooltip
 }
 
 # ----------------------------- 图标与通知 -----------------------------
@@ -984,6 +1050,32 @@ function Update-TrayIcon {
         if ($null -ne $newIcon) { try { $newIcon.Dispose() } catch { } }
         Write-Log ('图标更新失败：' + $_.Exception.Message) 'WARN'
     }
+}
+
+function Update-TrayTooltip {
+    if ($null -eq $script:NotifyIcon) { return }
+    $parts = @($script:AppName)
+    if ($script:Running) { $parts += '同步中…' }
+    elseif ($script:Paused) { $parts += '已暂停' }
+    elseif ($null -ne $script:State.lastRun) {
+        $status = [string](Get-ConfigValue $script:State.lastRun 'status' '')
+        $label = switch ($status) {
+            'success' { '成功' }
+            'up-to-date' { '已是最新' }
+            'expected-failure' { '预期失败' }
+            'failure' { '失败' }
+            'internal-error' { '内部错误' }
+            default { '' }
+        }
+        if ($label) { $parts += ('上次' + $label) }
+    }
+    if (-not $script:Running -and -not $script:Paused -and $null -ne $script:NextRunAt) {
+        $next = Format-HHmm $script:NextRunAt
+        if ($next) { $parts += ('下次 ' + $next) }
+    }
+    $text = $parts -join ' · '
+    if ($text.Length -gt 63) { $text = $text.Substring(0, 62) + '…' }
+    try { $script:NotifyIcon.Text = $text } catch { }
 }
 
 function Test-ToastAvailable {

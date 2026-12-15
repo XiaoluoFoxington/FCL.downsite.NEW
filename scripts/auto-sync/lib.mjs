@@ -143,19 +143,56 @@ export function versionKnown(entries, version) {
 //
 // onLog：可选回调，接收单行字符串。日志实现由调用方（logger.mjs 的作用域）提供，
 //        本文件不持有任何日志状态 —— 这是 2026-10 日志重构的核心约束。
+function describeFetchError(e, timeoutMs) {
+  if (!e) return '未知错误';
+  if (e.name === 'TimeoutError') return `请求超时（${Math.round(timeoutMs / 1000)}s）`;
+  const base = String(e.message || e);
+  const cause = e.cause;
+  if (!cause) return base;
+  const code = String(cause.code || cause.errno || '').trim();
+  const detail = String(cause.message || '').trim();
+  const extras = [];
+  if (code && !base.includes(code)) extras.push(code);
+  if (detail && detail !== base && !extras.some((x) => detail.includes(x))) extras.push(detail);
+  return extras.length ? `${base}（${extras.join('：')}）` : base;
+}
+
 export async function fetchReleasesPage(githubRepo, includePrerelease, page = 1, onLog = null) {
   const say = (m) => { if (typeof onLog === 'function') onLog(m); };
   const url = `https://api.github.com/repos/${githubRepo}/releases?per_page=100&page=${page}`;
+  const attempts = Math.max(1, Number(RETRY.GITHUB_ATTEMPTS) || 1);
+  const timeoutMs = Math.max(1000, Number(RETRY.GITHUB_FETCH_TIMEOUT_MS) || 20000);
+  const retryDelayMs = Math.max(0, Number(RETRY.GITHUB_RETRY_DELAY_MS) || 0);
   let lastErr = null;
-  for (let attempt = 1; attempt <= RETRY.GENERIC_ATTEMPTS; attempt += 1) {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
       const headers = {
         Accept: 'application/vnd.github+json',
         'User-Agent': 'FCL.downsite.NEW-auto-sync',
         ...(ENV.GITHUB_TOKEN ? { Authorization: `Bearer ${ENV.GITHUB_TOKEN}` } : {}),
       };
-      const res = await fetch(url, { headers });
-      if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
+      // 无超时的 fetch 遇到连接挂起会一直卡到整轮同步超时；给单独的超时并及时重试。
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      if (!res.ok) {
+        let detail = `GitHub API HTTP ${res.status}`;
+        let nonRetryable = res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429;
+        if (res.status === 403 || res.status === 429) {
+          const remaining = res.headers.get('x-ratelimit-remaining');
+          const resetSec = Number(res.headers.get('x-ratelimit-reset'));
+          if (remaining === '0') {
+            nonRetryable = true;
+            if (Number.isFinite(resetSec) && resetSec > 0) {
+              const minutes = Math.max(1, Math.ceil((resetSec * 1000 - Date.now()) / 60000));
+              detail += `（GitHub API 限流，约 ${minutes} 分钟后重置；本地版可在 配置→sync阶段 设定 GH_TOKEN 提高限额）`;
+            } else {
+              detail += '（GitHub API 限流；本地版可在 配置→sync阶段 设定 GH_TOKEN 提高限额）';
+            }
+          }
+        }
+        const error = new Error(detail);
+        if (nonRetryable) error.nonRetryable = true;
+        throw error;
+      }
       const list = await res.json();
       return {
         releases: list.filter(
@@ -165,12 +202,14 @@ export async function fetchReleasesPage(githubRepo, includePrerelease, page = 1,
       };
     } catch (e) {
       lastErr = e;
-      if (attempt < RETRY.GENERIC_ATTEMPTS) {
-        say(`GitHub 拉取失败（第 ${attempt}/${RETRY.GENERIC_ATTEMPTS} 次）：${e.message}，重试…`);
+      if (e && e.nonRetryable) break;
+      if (attempt < attempts) {
+        say(`GitHub 拉取失败（第 ${attempt}/${attempts} 次）：${describeFetchError(e, timeoutMs)}，重试…`);
+        if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
       }
     }
   }
-  throw new Error(`GitHub 拉取失败：${lastErr?.message || '未知'}`);
+  throw new Error(`GitHub 拉取失败：${describeFetchError(lastErr, timeoutMs)}`);
 }
 
 // 返回第一页过滤后的 Releases 数组（口径与改造前一致）

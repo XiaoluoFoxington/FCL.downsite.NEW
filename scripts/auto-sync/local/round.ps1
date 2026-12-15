@@ -75,8 +75,16 @@ function Start-RunLog {
     $now = Get-Date
     $folder = Join-Path (Join-Path (Join-Path (Join-Path $LocalDir 'logs') $now.ToString('yyyy')) $now.ToString('MM')) $now.ToString('dd')
     [void][System.IO.Directory]::CreateDirectory($folder)
-    # RunId 在托盘重启后会从头计数，拼上时刻保证同一天多次启动也不互相覆盖。
-    $script:RunLogPath = Join-Path $folder ('run-' + $RunId + '-' + $now.ToString('HHmmss') + '.log')
+    # 不再用托盘内会归零的 RunId：按开始时刻命名，重启托盘后仍能按文件名自然排序；
+    # 极端情况下同一秒内启动两轮时追加序号避免覆盖。
+    $base = 'run-' + $now.ToString('HHmmss')
+    $path = Join-Path $folder ($base + '.log')
+    $seq = 2
+    while (Test-Path -LiteralPath $path) {
+        $path = Join-Path $folder ($base + '-' + $seq + '.log')
+        $seq++
+    }
+    $script:RunLogPath = $path
 }
 
 function Write-RunLog {
@@ -346,11 +354,11 @@ function Test-GitHubReachable {
 }
 
 function Test-TransientNetworkFailureMessage {
-    # 判断 git 报错是否属于「网络传输层」失败（被 RST / DNS / 超时等）。
+    # 判断 git / Node fetch 报错是否属于「网络传输层」失败（被 RST / DNS / 超时等）。
     # 只用于把「有网时的偶发网络失败」归类为预期失败；认证、合并冲突等错误绝不误判。
     param([string]$Message)
     if ([string]::IsNullOrEmpty($Message)) { return $false }
-    return ($Message -match '(?i)unable to access|recv failure|connection was reset|connection refused|could not resolve host|timed out|ssl(_| )?(read|write|connect)? ?error|network')
+    return ($Message -match '(?i)unable to access|recv failure|connection was reset|connection refused|could not resolve host|timed out|timeout|请求超时|ssl(_| )?(read|write|connect)? ?error|network|fetch failed|UND_ERR|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|terminated|other side closed')
 }
 
 function Get-SavedWifiProfileName {
@@ -522,6 +530,11 @@ function Invoke-NodeSync {
     $psi.EnvironmentVariables['LOCAL_SYNC_STEP_COMMIT'] = '0'
     $psi.EnvironmentVariables['LOCAL_SYNC_STEP_PUSH'] = '0'
     $psi.EnvironmentVariables['LOCAL_SYNC_RESULT_FILE'] = $resultFile
+    # 本地运行日志里给 sync.mjs 的 stdout 每行加时间戳（GHA 不设此变量，行为不变）。
+    $psi.EnvironmentVariables['AUTO_SYNC_LOG_TIMESTAMPS'] = '1'
+    $githubAttempts = 0
+    if (-not [int]::TryParse([string](Get-ConfigPathValue $Config 'stages.sync.githubAttempts' 2), [ref]$githubAttempts)) { $githubAttempts = 2 }
+    if ($githubAttempts -gt 0) { $psi.EnvironmentVariables['AUTO_SYNC_GITHUB_ATTEMPTS'] = [string]$githubAttempts }
     $psi.EnvironmentVariables['H1111_SESSION'] = [string](Get-ConfigPathValue $Config 'credentials.H1111_SESSION' '')
     $psi.EnvironmentVariables['H1111_USER'] = [string](Get-ConfigPathValue $Config 'credentials.H1111_USER' '')
     $psi.EnvironmentVariables['H1111_PASSWORD'] = [string](Get-ConfigPathValue $Config 'credentials.H1111_PASSWORD' '')
@@ -851,10 +864,17 @@ function Invoke-AutoSyncRound {
                     $payload = $sync.Payload
                     if ($sync.InternalError) { $internalError = $true; $failed = $true; $skipRest = $true; $result.message = $sync.Failure; & $mark 'sync' 'failed' $sync.Failure }
                     elseif ($sync.Failure) {
+                        # GitHub 拉取被间歇性阻断时 Node 只报 fetch failed（传输层错误）。
+                        # 若本机网络正常，则与 check/pull/push 阶段同口径归为「预期失败」，
+                        # 让托盘按更短的预期失败间隔提前重试；若本机也没网仍记普通失败。
+                        if ((Test-TransientNetworkFailureMessage $sync.Failure) -and (Test-NetworkAvailable)) {
+                            $expectedFailure = $true
+                            Write-RunLog '[sync] 判定为网络层失败且本机网络正常，本轮归类为预期失败'
+                        }
                         # 退出码 1 只代表「存在失败项」，不代表本轮没产出：可能有部分资源已成功同步
                         # 并把版本 JSON / index.json 写进了工作区。此时必须继续走 Commit 把成功部分
                         # 提交掉，否则脏工作区会让后续每轮卡死在「工作区有未提交改动」。
-                        # （本轮整体仍按 failure 处理，失败资源下一轮会再次尝试同步。）
+                        # （本轮整体仍按 failure/expected-failure 处理，失败资源下一轮会再次尝试同步。）
                         $syncedItemCount = 0
                         if ($null -ne $payload) {
                             foreach ($item in (Get-SafeArrayProperty $payload 'items')) {

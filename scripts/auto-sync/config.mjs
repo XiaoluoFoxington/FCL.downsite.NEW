@@ -42,6 +42,18 @@ export const ENV = {
 //   → POST /site/captcha/policy 换许可 → 带 X-Cloudreve-Captcha-Permit 重发原请求。
 //   因此不再有「换新验证码 10 次」「回退 PoW 3 次」的分阶段重试，改为**整条链路按次重试**。
 //   详情见 h1api.mjs 文件头与 docs/huang1111-api-notes.md §0.3 / §0.7。
+const envPositiveInt = (name, fallback, max = 0) => {
+  const raw = Number(process.env[name]);
+  if (!Number.isFinite(raw) || raw <= 0) return fallback;
+  const value = Math.floor(raw);
+  return max > 0 ? Math.min(max, value) : value;
+};
+const envNonNegativeInt = (name, fallback) => {
+  const raw = Number(process.env[name]);
+  if (!Number.isFinite(raw) || raw < 0) return fallback;
+  return Math.floor(raw);
+};
+
 export const RETRY = {
   VERIFY_ATTEMPTS: 3,     // 完整验证链路（41700 → PoW → policy → permit 重发）：最多 3 次，
                           // 每次换新 policy/挑战（41701 许可被拒、挑战过期等都在此重走）
@@ -50,6 +62,11 @@ export const RETRY = {
                           // 耗时随答案位置浮动，需留足余量；同时受挑战自身 expiresAt（约 1200s）约束，两者取小。
   DOWNLOAD_ATTEMPTS: 3,   // 离线下载失败：整段「提交+轮询」最多 3 次
   GENERIC_ATTEMPTS: 2,    // 其他任何失败（网络/接口异常）：最多 2 次
+  // GitHub Releases 拉取：最多尝试次数（含首次）。本地托盘在「配置 → sync阶段」可单独改，
+  // 通过环境变量 AUTO_SYNC_GITHUB_ATTEMPTS 传入；GHA 不设置时用默认 2。
+  GITHUB_ATTEMPTS: envPositiveInt('AUTO_SYNC_GITHUB_ATTEMPTS', 2, 20),
+  GITHUB_RETRY_DELAY_MS: envNonNegativeInt('AUTO_SYNC_GITHUB_RETRY_DELAY_MS', 2000),
+  GITHUB_FETCH_TIMEOUT_MS: envPositiveInt('AUTO_SYNC_GITHUB_FETCH_TIMEOUT_MS', 20 * 1000),
 };
 
 export const TIMING = {

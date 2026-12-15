@@ -440,8 +440,9 @@ async function main() {
 
   // ================= 阶段 1：预探测候选（与 probe.mjs 共用 plan.mjs） =================
   const phase1 = log.child('阶段 1：预探测候选');
-  const { plans, rows, failed: probeFailed, guarded } = await planAll(SOFTWARES, phase1, (sw) => newRow(sw.softwareId, sw));
+  const { plans, rows, failed: probeFailed, guarded, errors: probeErrors } = await planAll(SOFTWARES, phase1, (sw) => newRow(sw.softwareId, sw));
   overallFailed = overallFailed || probeFailed > 0;
+  if (probeErrors && probeErrors.length) errors.push(...probeErrors);
   phase1.close(
     plans.length
       ? `✅ 阶段 1 完成：${rows.length} 个软件｜${plans.length} 个需同步｜用时 ${fmtDur(Date.now() - t0)}`
@@ -456,7 +457,12 @@ async function main() {
     const guardNote = guarded.length
       ? `；${guarded.length} 个新版本发布未满守护时间，已暂缓（下一轮重试）`
       : '';
-    log.line(`全部软件均已是最新，无需登录 huang1111，直接结束${guardNote}｜总用时 ${total}`);
+    log.line(
+      (probeFailed
+        ? `没有可同步的候选（${probeFailed} 个软件探测失败，详见上方），无需登录 huang1111，直接结束`
+        : '全部软件均已是最新，无需登录 huang1111，直接结束') +
+      `${guardNote}｜总用时 ${total}`,
+    );
     log.summary(renderSoftwareTable(rows, {
       title: '线路1 自动同步汇总',
       extra: [

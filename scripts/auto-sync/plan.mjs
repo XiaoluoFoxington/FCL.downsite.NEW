@@ -140,12 +140,13 @@ export async function planSoftware(sw, scope, row = null) {
 
 /**
  * 依次探测全部软件。单个软件失败不影响其余软件（记 ❌ 后继续）。
- * @returns {Promise<{plans: Array, rows: Array, hasCandidates: boolean, failed: number, guarded: Array}>}
+ * @returns {Promise<{plans: Array, rows: Array, hasCandidates: boolean, failed: number, guarded: Array, errors: string[]}>}
  */
 export async function planAll(softwares, rootScope, makeRow) {
   const plans = [];
   const rows = [];
   const guarded = [];
+  const errors = [];
   let failed = 0;
 
   for (const sw of softwares) {
@@ -159,6 +160,7 @@ export async function planAll(softwares, rootScope, makeRow) {
     } catch (e) {
       failed += 1;
       const msg = errText(e);
+      errors.push(`id=${sw.softwareId} 探测失败：${msg}`);
       scope.close(`❌ 探测失败：${msg}`, { kind: 'fail' });
       row.result = `❌ ${msg}`;
       rootScope.logger.annotate('error', `资源 id=${sw.softwareId} 探测失败：${msg}`);
@@ -167,5 +169,5 @@ export async function planAll(softwares, rootScope, makeRow) {
     }
   }
 
-  return { plans, rows, hasCandidates: plans.length > 0, failed, guarded };
+  return { plans, rows, hasCandidates: plans.length > 0, failed, guarded, errors };
 }
