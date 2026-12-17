@@ -1,9 +1,14 @@
 [
   {
+    "name": "DSH Go 2.1.0",
+    "nextUrl": "/data/down/19/auto/2026/12/17/v2.1.0.json",
+    "tag": "v2.1.0",
+    "default": true
+  },
+  {
     "name": "DSH Go 2.0.0",
     "nextUrl": "/data/down/19/auto/2026/12/16/v2.0.0.json",
-    "tag": "v2.0.0",
-    "default": true
+    "tag": "v2.0.0"
   },
   {
     "name": "DSH Go 1.9.2",
