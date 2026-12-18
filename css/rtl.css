@@ -190,3 +190,16 @@ html[dir="rtl"][data-xf-theme="dark"] .mdui-table td {
   margin-left: 0;
   margin-right: 8px;
 }
+
+/* 表格粘滞模块：粘滞方向镜像。偏移量由 js/views/stickyTable.js 按当前方向
+   写行内样式（RTL 写 right、清 left），这里只镜像 xf.css 里 left: 0 的静态默认值，
+   覆盖 JS 补算偏移之前的初始状态。 */
+[dir="rtl"] table .xf-vertical-sticky-th {
+  left: auto;
+  right: 0;
+}
+
+[dir="rtl"] .xf-sticky-th-text {
+  left: auto;
+  right: 0;
+}

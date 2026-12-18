@@ -25,6 +25,16 @@ const STICKY_TEXT_CLASS = 'xf-sticky-th-text';
 const STICKY_TEXT_GAP = 8;
 
 /**
+ * 表格是否处于 RTL 书写方向。
+ * 语言切换会整页刷新（见 js/common/i18n.js 的 setLanguageOrder），会话内不会中途变向，
+ * 所以这里每次实时读 <html dir> 即可，不需要监听变化。
+ * @returns {boolean}
+ */
+function isRTL() {
+  return document.documentElement.getAttribute('dir') === 'rtl';
+}
+
+/**
  * 按列测量表格宽度（colspan 均摊到覆盖的列）。
  * 取单元格最多的一行作参照：表头可能缺失或带 colspan，表体行通常一列一格。
  * @param {HTMLTableElement} table 表格元素
@@ -123,8 +133,18 @@ export function createStickyColumn(table, columnIndex, className = STICKY_COLUMN
       accumulated += widths[index] || 0;
     });
 
+    // RTL 中粘滞方向镜像：偏移从右边界起算，写 right 并清掉 left，
+    // 否则语言切换刷新前残留的行内 left 会把格子顶到错误的一侧。
+    const rtl = isRTL();
     for (const [cell, startColumn] of stickyCells) {
-      cell.style.left = `${offsets.get(startColumn) ?? 0}px`;
+      const offset = `${offsets.get(startColumn) ?? 0}px`;
+      if (rtl) {
+        cell.style.right = offset;
+        cell.style.left = '';
+      } else {
+        cell.style.left = offset;
+        cell.style.right = '';
+      }
     }
     return true;
   }
@@ -293,8 +313,14 @@ export function createStickyTableHeader(wrapper, { top = DEFAULT_TOP, offsetElem
         for (const node of Array.from(cell.childNodes)) {
           if (node !== text) text.appendChild(node);
         }
-        // 留出间隙，免得文字紧贴粘滞列的右边界。
-        text.style.left = `${offset + STICKY_TEXT_GAP}px`;
+        // 留出间隙，免得文字紧贴粘滞列的右边界。RTL 中粘滞列贴右边界，镜像写 right。
+        if (isRTL()) {
+          text.style.right = `${offset + STICKY_TEXT_GAP}px`;
+          text.style.left = '';
+        } else {
+          text.style.left = `${offset + STICKY_TEXT_GAP}px`;
+          text.style.right = '';
+        }
       }
     }
   }
