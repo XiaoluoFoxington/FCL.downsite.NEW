@@ -211,6 +211,7 @@ export function createStickyTableHeader(wrapper, { top = DEFAULT_TOP, offsetElem
   let table = null;          // 缓存的源表格与表头：滚动路径上不再查 DOM
   let thead = null;
   let cloneTable = null;
+  let stickyTextOffset = 0;  // 表头文本的停靠偏移：全部粘滞列总宽 + 间隙
   let visible = false;
   let destroyed = false;
 
@@ -285,15 +286,17 @@ export function createStickyTableHeader(wrapper, { top = DEFAULT_TOP, offsetElem
       if (cell.classList.contains(STICKY_COLUMN_CLASS)) stickyWidth += widths[index] || 0;
     });
     applyStickyHeaderText(stickyWidth);
+    syncStickyHeaderText();
   }
 
   /**
-   * 把表头单元格的文本包进粘滞元素。
+   * 把表头单元格的文本包进横向位移用的元素。
    * 宽列（如 sha256、URL）横向滚动时，短标题会跟着单元格左边界滑出可视区；
-   * 让文本自身粘在已粘滞列的右侧，就能一直停在可视范围内。
-   * 源表头与克隆表头都要处理：克隆体在滚动前显示，源表头在滚动后才被替身接管。
+   * 位移由 syncStickyHeaderText 统一计算，避免 Chromium 与 Gecko 对
+   * table-cell 内原生 sticky 的处理差异。源表头与克隆表头都要处理。
    */
   function applyStickyHeaderText(offset) {
+    stickyTextOffset = offset + STICKY_TEXT_GAP;
     if (!(offset > 0)) return; // 没有粘滞列或表格还没布局，保持原样
     for (const root of [thead, cloneTable?.tHead]) {
       const row = root?.rows?.[0];
@@ -313,14 +316,63 @@ export function createStickyTableHeader(wrapper, { top = DEFAULT_TOP, offsetElem
         for (const node of Array.from(cell.childNodes)) {
           if (node !== text) text.appendChild(node);
         }
-        // 留出间隙，免得文字紧贴粘滞列的右边界。RTL 中粘滞列贴右边界，镜像写 right。
-        if (isRTL()) {
-          text.style.right = `${offset + STICKY_TEXT_GAP}px`;
-          text.style.left = '';
-        } else {
-          text.style.left = `${offset + STICKY_TEXT_GAP}px`;
-          text.style.right = '';
-        }
+        // 具体位移由 syncStickyHeaderText 按当前滚动位置写入 transform。
+        text.style.left = '';
+        text.style.right = '';
+      }
+    }
+  }
+
+  /**
+   * 按当前横向滚动位置计算表头文本位移。
+   * 当宽列的左边界已经滑到粘滞列下方、而列右侧仍在视口内时，
+   * 把文本夹在该列内容区内，并钉在粘滞列右侧的固定偏移处。
+   * 读取几何与写入 transform 分两遍完成，避免在滚动路径里反复触发布局。
+   */
+  function syncStickyHeaderText() {
+    if (!(stickyTextOffset > 0)) return;
+    const rtl = isRTL();
+    const roots = [
+      [thead, wrapper],
+      [cloneTable?.tHead, scroller],
+    ];
+    for (const [root, viewport] of roots) {
+      const row = root?.rows?.[0];
+      if (!row || !viewport) continue;
+      const viewportRect = viewport.getBoundingClientRect();
+      const viewportLeft = viewportRect.left + viewport.clientLeft;
+      const viewportRight = viewportLeft + viewport.clientWidth;
+      const entries = Array.from(row.cells)
+        .filter((cell) => !cell.classList.contains(STICKY_COLUMN_CLASS))
+        .map((cell) => ({ cell, text: cell.querySelector(`:scope > .${STICKY_TEXT_CLASS}`) }))
+        .filter((entry) => entry.text);
+
+      // 先清掉上一帧位移，读到的是文本在单元格里的自然位置。
+      entries.forEach(({ text }) => { text.style.transform = ''; });
+      const measured = entries.map(({ cell, text }) => {
+        const cellRect = cell.getBoundingClientRect();
+        const textRect = text.getBoundingClientRect();
+        const cellStyle = window.getComputedStyle(cell);
+        const paddingLeft = parseFloat(cellStyle.paddingLeft) || 0;
+        const paddingRight = parseFloat(cellStyle.paddingRight) || 0;
+        return {
+          text,
+          naturalLeft: textRect.left,
+          textWidth: textRect.width,
+          minLeft: cellRect.left + paddingLeft,
+          maxLeft: Math.max(cellRect.left + paddingLeft, cellRect.right - paddingRight - textRect.width),
+        };
+      });
+
+      for (const entry of measured) {
+        const targetLeft = rtl
+          ? viewportRight - stickyTextOffset - entry.textWidth
+          : viewportLeft + stickyTextOffset;
+        const desiredLeft = Math.max(entry.minLeft, Math.min(targetLeft, entry.maxLeft));
+        const delta = rtl
+          ? Math.min(0, desiredLeft - entry.naturalLeft)
+          : Math.max(0, desiredLeft - entry.naturalLeft);
+        if (delta) entry.text.style.transform = `translateX(${delta}px)`;
       }
     }
   }
@@ -374,6 +426,7 @@ export function createStickyTableHeader(wrapper, { top = DEFAULT_TOP, offsetElem
     if (scrollLeft !== lastScrollLeft) {
       lastScrollLeft = scrollLeft;
       scroller.scrollLeft = scrollLeft;
+      syncStickyHeaderText();
     }
   }
 
@@ -384,6 +437,7 @@ export function createStickyTableHeader(wrapper, { top = DEFAULT_TOP, offsetElem
     if (scrollLeft === lastScrollLeft) return;
     lastScrollLeft = scrollLeft;
     scroller.scrollLeft = scrollLeft;
+    syncStickyHeaderText();
   }
 
   function scheduleSync() {

@@ -423,12 +423,12 @@ table .xf-vertical-sticky-th {
   z-index: 1;
 }
 
-/* 表头文本自身的水平粘滞：宽列（如 sha256、URL）横滚时，短标题会跟着单元格左边界
+/* 表头文本的水平粘滞：宽列（如 sha256、URL）横滚时，短标题会跟着单元格左边界
    滑出可视区，粘住后就能一直停在已粘滞列的右侧。
-   left 由 js/views/stickyTable.js 按"所有粘滞列宽度之和"写入行内样式。 */
+   这里不能依赖原生 position: sticky——Chromium 对 table-cell 内 inline-block
+   的 sticky 处理与 Gecko 不一致（会把 left 当作相对偏移，文字错位）。
+   水平位移统一由 js/views/stickyTable.js 的 syncStickyHeaderText() 写入 transform。 */
 .xf-sticky-th-text {
-  position: sticky;
-  left: 0;
   display: inline-block;
 }
 
