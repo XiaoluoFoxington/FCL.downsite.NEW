@@ -1,18 +1,18 @@
 [
   {
+    "name": "Axolotl Launcher v1.11.6",
+    "nextUrl": "/data/down/15/auto/2026/12/19/v1.11.6.json",
+    "tag": "v1.11.6",
+    "default": true
+  },
+  {
     "name": "Axolotl Launcher v1.11.5",
     "nextUrl": "/data/down/15/auto/2026/12/14/v1.11.5.json",
-    "tag": "v1.11.5",
-    "default": true
+    "tag": "v1.11.5"
   },
   {
     "name": "Axolotl Launcher v1.11.4",
     "nextUrl": "/data/down/15/auto/2026/12/8/v1.11.4.json",
     "tag": "v1.11.4"
-  },
-  {
-    "name": "Axolotl Launcher v1.11.3",
-    "nextUrl": "/data/down/15/auto/2026/12/3/v1.11.3.json",
-    "tag": "v1.11.3"
   }
 ]
