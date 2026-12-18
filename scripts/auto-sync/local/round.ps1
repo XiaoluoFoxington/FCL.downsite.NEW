@@ -260,6 +260,65 @@ function Save-ErrorCaptureLog {
     catch { Write-RunLog ('捕获本轮日志失败：' + $_.Exception.Message) }
 }
 
+# ------------------------- 日志根目录总表（CSV） -------------------------
+# 大总表固定放在日志根目录（LocalDir\logs\，不属于任何一天），每次自动同步结束后
+# 追加一行本轮详细情况，跨天总览不用翻日期目录。日志保留清理只回收年/月/日子目录，
+# 总表永久保留；写失败只记进本轮日志，不影响同步本身。
+function ConvertTo-CsvField {
+    # CSV 字段转义：含逗号 / 引号 / 换行时用双引号包裹并翻倍内部引号
+    param([AllowNull()][string]$Value)
+    if ($Value -match '[",\r\n]') { return '"' + ($Value -replace '"', '""') + '"' }
+    return $Value
+}
+
+function Add-SummaryCsvRow {
+    param($Result, $Payload)
+    try {
+        $file = Join-Path (Join-Path $LocalDir 'logs') 'summary.csv'
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+            $header = '结束时间,状态,用时ms,提交,推送,资源数,版本数,同步详情,结果消息,警告,阶段,本轮日志'
+            [System.IO.File]::WriteAllText($file, $header + "`r`n", $utf8)
+        }
+        # 同步详情：逐资源「id=N：同步 v1/v2；清理 v0」，无 payload（前序阶段失败）时留空
+        $details = ''
+        if ($null -ne $Payload) {
+            $parts = @()
+            foreach ($item in (Get-SafeArrayProperty $Payload 'items')) {
+                if ($null -eq $item) { continue }
+                $id = [string](Get-ConfigPathValue $item 'id' '')
+                $versions = @((Get-SafeArrayProperty $item 'versions') | ForEach-Object { [string]$_ })
+                $pruned = @((Get-SafeArrayProperty $item 'pruned') | ForEach-Object { [string]$_ })
+                $desc = 'id=' + $id + '：'
+                if ($versions.Count -gt 0) { $desc += '同步 ' + ($versions -join '/') } else { $desc += '无新版本' }
+                if ($pruned.Count -gt 0) { $desc += '；清理 ' + ($pruned -join '/') }
+                $parts += $desc
+            }
+            $details = $parts -join '；'
+        }
+        $stageParts = @()
+        foreach ($stage in $Result.stages) {
+            if ($null -ne $stage) { $stageParts += ([string]$stage.name + '=' + [string]$stage.status) }
+        }
+        $fields = @(
+            (ConvertTo-CsvField $Result.finishedAt),
+            (ConvertTo-CsvField $Result.status),
+            (ConvertTo-CsvField ([string]$Result.durationMs)),
+            (ConvertTo-CsvField ($(if ($Result.committed) { '是' } else { '否' }))),
+            (ConvertTo-CsvField ($(if ($Result.pushed) { '是' } else { '否' }))),
+            (ConvertTo-CsvField ($(if ($null -ne $Result.stats) { [string]$Result.stats.resources } else { '0' }))),
+            (ConvertTo-CsvField ($(if ($null -ne $Result.stats) { [string]$Result.stats.versions } else { '0' }))),
+            (ConvertTo-CsvField $details),
+            (ConvertTo-CsvField $Result.message),
+            (ConvertTo-CsvField ((@($Result.warnings) | ForEach-Object { [string]$_ }) -join '；')),
+            (ConvertTo-CsvField ($stageParts -join '；')),
+            (ConvertTo-CsvField $script:RunLogPath)
+        )
+        [System.IO.File]::AppendAllText($file, ($fields -join ',') + "`r`n", $utf8)
+    }
+    catch { Write-RunLog ('写入日志总表失败：' + $_.Exception.Message) }
+}
+
 function Test-GitUnsafeOperation {
     $gitDir = (Invoke-GitRound @('rev-parse', '--git-dir')).Output
     if (-not [System.IO.Path]::IsPathRooted($gitDir)) { $gitDir = Join-Path $Root $gitDir }
@@ -1003,6 +1062,7 @@ function Invoke-AutoSyncRound {
             $result.stats = [pscustomobject]@{ resources = $items.Count; versions = $versionTotal }
         }
     }
+    Add-SummaryCsvRow -Result ([pscustomobject]$result) -Payload $payload
     return [pscustomobject]$result
 }
 
