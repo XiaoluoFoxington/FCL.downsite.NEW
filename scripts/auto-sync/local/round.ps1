@@ -275,10 +275,20 @@ function Add-SummaryCsvRow {
     param($Result, $Payload)
     try {
         $file = Join-Path (Join-Path $LocalDir 'logs') 'summary.csv'
-        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        # CSV 要给人用 Excel/WPS 直接打开：必须带 BOM，否则无 BOM 的 UTF-8 会被按
+        # ANSI/GBK 解码，中文全成乱码（日志文件自己读写才用无 BOM）。
+        $utf8 = New-Object System.Text.UTF8Encoding($true)
         if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
             $header = '结束时间,状态,用时ms,提交,推送,资源数,版本数,同步详情,结果消息,警告,阶段,本轮日志'
             [System.IO.File]::WriteAllText($file, $header + "`r`n", $utf8)
+        }
+        else {
+            # 旧版总表是无 BOM 的 UTF-8：发现缺 BOM 就整体重写补上，避免 Excel 一直乱码
+            $bytes = [System.IO.File]::ReadAllBytes($file)
+            if ($bytes.Length -ge 3 -and ($bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF)) {
+                $text = [System.IO.File]::ReadAllText($file, (New-Object System.Text.UTF8Encoding($false)))
+                [System.IO.File]::WriteAllText($file, $text, $utf8)
+            }
         }
         # 同步详情：逐资源「id=N：同步 v1/v2；清理 v0」，无 payload（前序阶段失败）时留空
         $details = ''
