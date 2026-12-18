@@ -1,8 +1,13 @@
 [
   {
+    "name": "Prism File Explorer +",
+    "nextUrl": "/data/down/20/auto/2026/12/19/v2.7.json",
+    "tag": "v2.7",
+    "default": true
+  },
+  {
     "name": "Prism File Explorer + 2.6",
     "nextUrl": "/data/down/20/auto/2026/11/15/v2.6.json",
-    "tag": "v2.6",
-    "default": true
+    "tag": "v2.6"
   }
 ]

@@ -1,0 +1,17 @@
+[
+  {
+    "arch": "arm64-v8a",
+    "url": "https://pan.huang1111.cn/f/R6Q3il/Prism-File-Explorer-v2.7-arm64-v8a.apk",
+    "size": 53339495
+  },
+  {
+    "arch": "armeabi-v7a",
+    "url": "https://pan.huang1111.cn/f/x7XZIl/Prism-File-Explorer-v2.7-armeabi-v7a.apk",
+    "size": 49206011
+  },
+  {
+    "arch": "x86_64",
+    "url": "https://pan.huang1111.cn/f/1gOqi4/Prism-File-Explorer-v2.7-x86_64.apk",
+    "size": 51878187
+  }
+]
