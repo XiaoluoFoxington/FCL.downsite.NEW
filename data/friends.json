@@ -12,5 +12,10 @@
   {
     "name": "创新镜像主站",
     "url": "https://cxmc.net"
+  },
+  {
+    "name": "非官方FCL教程",
+    "url": "https://fcldocs.top",
+    "desc": "由社区玩家们自发编写，非官方"
   }
 ]
