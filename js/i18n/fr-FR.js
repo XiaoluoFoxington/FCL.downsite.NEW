@@ -813,6 +813,8 @@ const frFR = {
       wasm: 'WebAssembly',
       intl: 'Intl API',
       url: 'URL API',
+      blob: 'Blob et URL d’objet',
+      matchMedia: 'Requêtes média matchMedia',
       canvas: 'Canvas 2D',
       webgl: 'WebGL',
       clipboard: 'Clipboard API',

@@ -212,7 +212,7 @@ export function collectStorageChecks() {
 }
 
 /**
- * 检测浏览器基础功能（同步部分）。
+ * 检测站点实际依赖的浏览器能力（仅保留本站代码会用到的基础 API）。
  * @returns {Array<object>} 检查项数组
  */
 export function collectFeatureChecks() {
@@ -227,67 +227,12 @@ export function collectFeatureChecks() {
 
   add('troubleshoot.features.fetch', typeof fetch === 'function');
   add('troubleshoot.features.abort', typeof AbortController === 'function');
-  add('troubleshoot.features.wasm', typeof WebAssembly === 'object');
-  add('troubleshoot.features.intl', typeof Intl === 'object' && typeof Intl.DateTimeFormat === 'function');
   add('troubleshoot.features.url', typeof URL === 'function' && typeof URLSearchParams === 'function');
-
-  let canvasOk = false;
-  try {
-    const canvas = document.createElement('canvas');
-    canvasOk = Boolean(canvas.getContext?.('2d'));
-  } catch (_) {
-    canvasOk = false;
-  }
-  add('troubleshoot.features.canvas', canvasOk);
-
-  let webglDetail = t('troubleshoot.features.unsupported');
-  let webglOk = false;
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-    if (gl) {
-      webglOk = true;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-      webglDetail = renderer ? t('troubleshoot.features.webglRenderer', { renderer }) : t('troubleshoot.features.supported');
-    }
-  } catch (_) {
-    webglOk = false;
-  }
-  checks.push({
-    label: t('troubleshoot.features.webgl'),
-    status: webglOk ? 'pass' : 'warn',
-    detail: webglDetail,
-  });
-
-  const clipboardOk = Boolean(navigator.clipboard) && window.isSecureContext;
-  checks.push({
-    label: t('troubleshoot.features.clipboard'),
-    status: clipboardOk ? 'pass' : 'warn',
-    detail: clipboardOk
-      ? t('troubleshoot.features.supported')
-      : t('troubleshoot.features.clipboardInsecure'),
-  });
-
-  add('troubleshoot.features.share', typeof navigator.share === 'function');
-  add('troubleshoot.features.fullscreen', typeof document.documentElement.requestFullscreen === 'function');
-  add('troubleshoot.features.serviceWorker', 'serviceWorker' in navigator, 'serviceWorker' in navigator
-    ? t('troubleshoot.features.serviceWorkerNone')
-    : t('troubleshoot.features.unsupported'));
-
-  if ('Notification' in window) {
-    checks.push({
-      label: t('troubleshoot.features.notification'),
-      status: 'info',
-      detail: t('troubleshoot.features.notificationPerm', { perm: Notification.permission }),
-    });
-  } else {
-    checks.push({
-      label: t('troubleshoot.features.notification'),
-      status: 'warn',
-      detail: t('troubleshoot.features.unsupported'),
-    });
-  }
+  add(
+    'troubleshoot.features.blob',
+    typeof Blob === 'function' && typeof URL.createObjectURL === 'function',
+  );
+  add('troubleshoot.features.matchMedia', typeof window.matchMedia === 'function');
 
   return checks;
 }
@@ -363,49 +308,4 @@ export function collectDependencyChecks() {
   return { checks, stylesheetCount: stylesheets.length };
 }
 
-/**
- * 异步检测浏览器功能：存储配额估算。
- * @returns {Promise<Array<object>>}
- */
-export async function collectAsyncFeatureChecks() {
-  const checks = [];
-  if (navigator.storage?.estimate) {
-    try {
-      const { usage, quota } = await navigator.storage.estimate();
-      checks.push({
-        label: t('troubleshoot.features.storageEstimate'),
-        status: 'pass',
-        detail: t('troubleshoot.features.storageEstimateValue', {
-          usage: formatBytes(usage),
-          quota: formatBytes(quota),
-        }),
-      });
-    } catch (error) {
-      checks.push({
-        label: t('troubleshoot.features.storageEstimate'),
-        status: 'warn',
-        detail: `${t('troubleshoot.features.storageEstimateFail')}：${error?.message || error}`,
-      });
-    }
-  } else {
-    checks.push({
-      label: t('troubleshoot.features.storageEstimate'),
-      status: 'warn',
-      detail: t('troubleshoot.features.unsupported'),
-    });
-  }
-  return checks;
-}
 
-/**
- * 字节数格式化（诊断报告内使用，独立于行为设置避免依赖视图层）。
- * @param {number} bytes
- * @returns {string}
- */
-export function formatBytes(bytes) {
-  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '?';
-  if (bytes === 0) return '0 B';
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
-  const i = Math.min(Math.max(Math.floor(Math.log(bytes) / Math.log(1024)), 0), units.length - 1);
-  return `${(bytes / 1024 ** i).toFixed(2)} ${units[i]}`;
-}

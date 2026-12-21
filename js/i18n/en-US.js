@@ -813,6 +813,8 @@ const enUS = {
       wasm: 'WebAssembly',
       intl: 'Intl API',
       url: 'URL API',
+      blob: 'Blob & Object URL',
+      matchMedia: 'matchMedia media queries',
       canvas: 'Canvas 2D',
       webgl: 'WebGL',
       clipboard: 'Clipboard API',

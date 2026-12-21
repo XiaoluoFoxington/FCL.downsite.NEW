@@ -1,43 +1,19 @@
 import { createTroubleshootView } from '../views/troubleshootView.js';
-import { getJSON, getText } from '../http/client.js';
+import { getJSON } from '../http/client.js';
 import { t } from '../common/i18n.js';
 import {
-  formatBytes,
   collectEnvironment,
   collectUAParser,
   formatUAParserRows,
   collectStorageChecks,
   collectDependencyChecks,
   collectFeatureChecks,
-  collectAsyncFeatureChecks,
 } from '../domain/troubleshoot.js';
 
 /**
  * 排障页 controller。
  * 组织各项检测、汇总状态、生成诊断报告，并把结果交给 view 渲染。
  */
-
-const DATA_ENDPOINTS = [
-  { url: '/data/software.json', type: 'json', expect: 'array' },
-  { url: '/data/tag.json', type: 'json', expect: 'array' },
-  { url: '/data/mirror.json', type: 'json', expect: 'array' },
-  { url: '/data/setting.json', type: 'json', expect: 'array' },
-  { url: '/data/friends.json', type: 'json', expect: 'array' },
-  { url: '/data/feedback.json', type: 'json', expect: 'array' },
-  { url: '/data/contribute.json', type: 'json', expect: 'array' },
-  { url: '/data/usedProj.json', type: 'json', expect: 'array' },
-  { url: '/data/verInfo.json', type: 'json', expect: 'object' },
-  { url: '/data/announcement.html', type: 'text' },
-  { url: '/data/drawer.html', type: 'text' },
-  { url: '/data/sponsorRemind.html', type: 'text' },
-];
-
-const CDN_ENDPOINTS = [
-  { url: 'https://unpkg.com/mdui@1.0.2/dist/css/mdui.min.css', warnOnly: true },
-  { url: 'https://cdn.jsdelivr.net/npm/ua-parser-js@2.0.7/dist/ua-parser.pack.min.js', warnOnly: true },
-  { url: 'https://sdk.51.la/js-sdk-pro.min.js', warnOnly: true },
-  { url: 'https://github.com/XiaoluoFoxington/FCL.downsite.NEW', warnOnly: true },
-];
 
 const PROBE_TIMEOUT_MS = 8000;
 
@@ -149,8 +125,6 @@ function buildReport(data) {
   const sectionNames = {
     dependencies: 'troubleshoot.section.dependencies',
     storage: 'troubleshoot.section.storage',
-    localNetwork: 'troubleshoot.network.local',
-    cdnNetwork: 'troubleshoot.network.cdn',
     mirrorNetwork: 'troubleshoot.network.mirrors',
     features: 'troubleshoot.section.features',
   };
@@ -250,57 +224,6 @@ export function createTroubleshootController({ elements }) {
     window.setTimeout(() => toast.remove(), 1800);
   }
 
-  async function testDataEndpoint(endpoint) {
-    const start = performance.now();
-    try {
-      if (endpoint.type === 'json') {
-        const data = await getJSON(endpoint.url, { cache: false, timeoutMs: PROBE_TIMEOUT_MS });
-        const ms = Math.round(performance.now() - start);
-        const validShape = endpoint.expect === 'array' ? Array.isArray(data) : (data && typeof data === 'object');
-        const size = formatBytes(new Blob([JSON.stringify(data)]).size);
-        return {
-          label: endpoint.url,
-          status: validShape ? 'pass' : 'warn',
-          detail: validShape
-            ? t('troubleshoot.network.okSize', { ms, size })
-            : t('troubleshoot.network.jsonInvalid'),
-        };
-      }
-      const text = await getText(endpoint.url, { cache: false, timeoutMs: PROBE_TIMEOUT_MS });
-      const ms = Math.round(performance.now() - start);
-      return {
-        label: endpoint.url,
-        status: text.length > 0 ? 'pass' : 'warn',
-        detail: t('troubleshoot.network.okSize', { ms, size: formatBytes(new Blob([text]).size) }),
-      };
-    } catch (error) {
-      return {
-        label: endpoint.url,
-        status: 'fail',
-        detail: error?.message || t('troubleshoot.network.networkError'),
-      };
-    }
-  }
-
-  async function testCdnEndpoint(endpoint) {
-    const result = await probeUrl(endpoint.url);
-    if (result.ok) {
-      return {
-        label: endpoint.url,
-        status: 'pass',
-        detail: t('troubleshoot.network.ok', { ms: result.ms }),
-      };
-    }
-    const reason = result.reason === 'timeout'
-      ? t('troubleshoot.network.timeout', { ms: PROBE_TIMEOUT_MS })
-      : t('troubleshoot.network.unreachable');
-    return {
-      label: endpoint.url,
-      status: endpoint.warnOnly ? 'warn' : 'fail',
-      detail: reason,
-    };
-  }
-
   async function testMirror(mirror) {
     if (mirror.disabled) {
       return { label: `${mirror.name} (${mirror.baseUrl})`, status: 'info', detail: t('troubleshoot.network.disabled') };
@@ -362,28 +285,13 @@ export function createTroubleshootController({ elements }) {
 
     view.renderEvents(getRuntimeEvents());
 
-    // 浏览器功能（含异步存储配额估算）
-    const syncFeatureChecks = collectFeatureChecks();
-    view.renderFeatures([...syncFeatureChecks, { label: t('troubleshoot.features.storageEstimate'), status: 'running', detail: '' }]);
-    const asyncFeatureChecks = await collectAsyncFeatureChecks();
-    const featureChecks = [...syncFeatureChecks, ...asyncFeatureChecks];
+    // 站点实际用到的浏览器能力
+    const featureChecks = collectFeatureChecks();
     view.renderFeatures(featureChecks);
     commitSection('features', featureChecks);
 
-    // 网络探测并行执行，各分区完成后立即渲染。
-    const localPromise = Promise.all(DATA_ENDPOINTS.map((endpoint) => testDataEndpoint(endpoint)))
-      .then((checks) => {
-        view.renderLocalNetwork(checks);
-        commitSection('localNetwork', checks);
-      });
-    const cdnPromise = Promise.all(CDN_ENDPOINTS.map((endpoint) => testCdnEndpoint(endpoint)))
-      .then((checks) => {
-        view.renderCdnNetwork(checks);
-        commitSection('cdnNetwork', checks);
-      });
-    const mirrorPromise = runMirrors();
-
-    await Promise.all([localPromise, cdnPromise, mirrorPromise]);
+    // 仅保留线路探测这一项网络请求
+    await runMirrors();
 
     view.renderEvents(getRuntimeEvents());
     view.setRunning(false);

@@ -828,6 +828,8 @@ const zhCN = {
       wasm: 'WebAssembly',
       intl: 'Intl 国际化 API',
       url: 'URL API',
+      blob: 'Blob 与对象 URL',
+      matchMedia: 'matchMedia 媒体查询',
       canvas: 'Canvas 2D',
       webgl: 'WebGL',
       clipboard: 'Clipboard API',

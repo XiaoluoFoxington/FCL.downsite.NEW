@@ -1,4 +1,5 @@
 import { createPanel, createPanelItem, createMaterialIcon } from './uiComponents.js';
+import { createStickyTableHeader } from './stickyTable.js';
 import { t } from '../common/i18n.js';
 
 /**
@@ -247,25 +248,26 @@ export function createTroubleshootView(container, handlers) {
   const storageTable = createCheckTable();
   const themeInfo = document.createElement('p');
   const langInfo = document.createElement('p');
-  const prefLabel = document.createElement('p');
-  prefLabel.textContent = t('troubleshoot.storage.preferences');
   const prefTable = createKeyValueTable(t('troubleshoot.table.item'), t('troubleshoot.table.value'));
-  prefTable.wrapper.classList.add('xf-ts-scroll');
-  storagePanel.body.append(storageTable.wrapper, themeInfo, langInfo, prefLabel, prefTable.wrapper);
+
+  // 偏好项可能很多，单独放进默认折叠的嵌套面板，展开后表格不限制高度。
+  const prefNestedPanel = createPanel();
+  const prefPanelItem = createPanelItem(t('troubleshoot.storage.preferences'), {
+    isOpen: false,
+    icon: 'tune',
+    iconClass: 'mdui-icon',
+  });
+  prefPanelItem.body.appendChild(prefTable.wrapper);
+  prefNestedPanel.appendChild(prefPanelItem.element);
+  storagePanel.body.append(storageTable.wrapper, themeInfo, langInfo, prefNestedPanel);
   panel.appendChild(storagePanel.element);
 
-  // ---- 数据接口与网络连通性 ----
-  const netPanel = createPanelItem(t('troubleshoot.section.network'), { isOpen: true, icon: 'cloud', iconClass: 'mdui-icon' });
-  const localHint = document.createElement('p');
-  localHint.textContent = t('troubleshoot.network.localHint');
-  const localTable = createCheckTable();
-  const cdnHint = document.createElement('p');
-  cdnHint.textContent = t('troubleshoot.network.cdnHint');
-  const cdnTable = createCheckTable();
+  // ---- 线路探测 ----
+  const netPanel = createPanelItem(t('troubleshoot.network.mirrors'), { isOpen: true, icon: 'cloud', iconClass: 'mdui-icon' });
   const mirrorHint = document.createElement('p');
   mirrorHint.textContent = t('troubleshoot.network.mirrorsHint');
   const mirrorTable = createCheckTable();
-  netPanel.body.append(localHint, localTable.wrapper, cdnHint, cdnTable.wrapper, mirrorHint, mirrorTable.wrapper);
+  netPanel.body.append(mirrorHint, mirrorTable.wrapper);
   panel.appendChild(netPanel.element);
 
   // ---- 浏览器功能检测 ----
@@ -296,6 +298,14 @@ export function createTroubleshootView(container, handlers) {
 
   container.appendChild(root);
   window.mdui?.mutation();
+
+  // 长表格复用站点粘滞表头模块；折叠面板展开后重新测量列宽。
+  const mirrorSticky = createStickyTableHeader(mirrorTable.wrapper);
+  const eventsSticky = createStickyTableHeader(eventsTable.wrapper);
+  const prefSticky = createStickyTableHeader(prefTable.wrapper);
+  prefPanelItem.element.addEventListener('open.mdui.panel', () => {
+    requestAnimationFrame(() => prefSticky.refresh());
+  });
 
   let isRunning = false;
 
@@ -344,15 +354,11 @@ export function createTroubleshootView(container, handlers) {
       if (!preferences.length) {
         prefTable.tbody.querySelector('td').textContent = t('troubleshoot.storage.noPreferences');
       }
-    },
-    renderLocalNetwork(checks) {
-      renderCheckTable(localTable.tbody, checks);
-    },
-    renderCdnNetwork(checks) {
-      renderCheckTable(cdnTable.tbody, checks);
+      prefSticky.refresh();
     },
     renderMirrorNetwork(checks) {
       renderCheckTable(mirrorTable.tbody, checks);
+      mirrorSticky.refresh();
     },
     renderFeatures(checks) {
       renderCheckTable(featureTable.tbody, checks);
@@ -370,6 +376,7 @@ export function createTroubleshootView(container, handlers) {
         })),
       );
       eventsTable.wrapper.hidden = events.length === 0;
+      eventsSticky.refresh();
     },
     setReport(text) {
       reportArea.value = text;

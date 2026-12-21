@@ -814,6 +814,8 @@ const esES = {
       wasm: 'WebAssembly',
       intl: 'Intl API',
       url: 'URL API',
+      blob: 'Blob y URL de objeto',
+      matchMedia: 'Consultas media matchMedia',
       canvas: 'Canvas 2D',
       webgl: 'WebGL',
       clipboard: 'Clipboard API',

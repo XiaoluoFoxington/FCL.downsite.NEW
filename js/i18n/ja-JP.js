@@ -813,6 +813,8 @@ const jaJP = {
       wasm: 'WebAssembly',
       intl: 'Intl API',
       url: 'URL API',
+      blob: 'Blob とオブジェクト URL',
+      matchMedia: 'matchMedia メディアクエリ',
       canvas: 'Canvas 2D',
       webgl: 'WebGL',
       clipboard: 'Clipboard API',

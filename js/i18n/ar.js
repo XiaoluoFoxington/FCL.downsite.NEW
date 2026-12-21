@@ -812,6 +812,8 @@ const ar = {
       wasm: 'WebAssembly',
       intl: 'Intl API',
       url: 'URL API',
+      blob: 'Blob وعنوان URL للكائن',
+      matchMedia: 'استعلامات الوسائط matchMedia',
       canvas: 'Canvas 2D',
       webgl: 'WebGL',
       clipboard: 'Clipboard API',

@@ -813,6 +813,8 @@ const ruRU = {
       wasm: 'WebAssembly',
       intl: 'Intl API',
       url: 'URL API',
+      blob: 'Blob и объектный URL',
+      matchMedia: 'Медиазапросы matchMedia',
       canvas: 'Canvas 2D',
       webgl: 'WebGL',
       clipboard: 'Clipboard API',
