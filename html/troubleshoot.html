@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://sdk.51.la">
+
+  <link rel="stylesheet" href="https://unpkg.com/mdui@1.0.2/dist/css/mdui.min.css" integrity="sha384-wuqJ3gKnD2BDa/kF14f6SECESfcvVTsNruuVi3BOAk2mNDIOn/uvHdd+eMK7FY0b" crossorigin="anonymous" onerror="this.onerror=null;this.removeAttribute('integrity');this.removeAttribute('crossorigin');this.href='/vendor/mdui/1.0.2/dist/css/mdui.min.css'">
+  <link rel="stylesheet" href="https://unpkg.com/material-icons@1.13.14/iconfont/material-icons.css" integrity="sha256-hyKQMSVr7POLGjxEcB+AR+QcuJWYVx8xA57WW1Dnvlw=" crossorigin="anonymous" onerror="this.onerror=null;this.removeAttribute('integrity');this.removeAttribute('crossorigin');this.href='/vendor/material-icons/1.13.14/material-icons.css'">
+  <link rel="stylesheet" href="/css/mdui.theme.enhanced.css">
+  <link rel="stylesheet" href="/css/mdui.patch.css">
+  <link rel="stylesheet" href="/css/xf.css">
+  <link rel="stylesheet" href="/css/rtl.css">
+  <script>/* 提前按已保存的语言偏好设置 lang 与 RTL 方向，避免加载后布局翻转闪烁。RTL 语言代码与 js/common/i18n.js 保持一致。 */
+  try { var o = JSON.parse(localStorage.getItem('fdn-language-order') || 'null'); var l = (o && o[0]) || localStorage.getItem('fdn-language') || ''; if (l) { document.documentElement.lang = l; if (/^(ar|he|fa|ur|ps|dv|ku|sd)(-|$)/i.test(l)) { document.documentElement.dir = 'rtl'; } } } catch (e) {}
+  </script>
+  <script>/* 尽早捕获后续脚本的运行时错误与资源加载失败，供排障页展示。 */
+  window.__xfTroubleshootEvents = [];
+  (function () {
+    function push(type, message, detail) {
+      try {
+        window.__xfTroubleshootEvents.push({ time: new Date().toISOString(), type: type, message: String(message || ''), detail: String(detail || '') });
+        if (window.__xfTroubleshootEvents.length > 100) window.__xfTroubleshootEvents.shift();
+      } catch (e) {}
+    }
+    window.addEventListener('error', function (e) {
+      var target = e && e.target;
+      if (target && target !== window && target.tagName && /^(LINK|SCRIPT|IMG|AUDIO|VIDEO)$/.test(target.tagName)) {
+        push('resource', target.src || target.href || target.tagName, target.tagName.toLowerCase());
+      } else {
+        push('error', (e && e.message) || 'Script error', ((e && e.filename) || '') + ':' + ((e && e.lineno) || 0));
+      }
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      var reason = e && e.reason;
+      push('rejection', (reason && (reason.message || reason)) || 'Unknown rejection', '');
+    });
+  })();
+  </script>
+  <link rel="icon" href="/data/software/114514/fdn_icon.avif">
+  <title data-i18n="troubleshoot.pageTitle">排障 - FCL下载站</title>
+  <meta name="description" data-i18n-attr="content" data-i18n="troubleshoot.description" content="检测浏览器环境、依赖、存储、网络与站点功能，辅助排查访问异常。">
+  <meta name="keywords" content="排障, 故障排查, 检测, User-Agent, UAParser, FCL下载站">
+  <meta property="og:title" data-i18n-attr="content" data-i18n="troubleshoot.pageTitle" content="排障 - FCL下载站">
+  <meta property="og:description" data-i18n-attr="content" data-i18n="troubleshoot.description" content="检测浏览器环境、站点依赖、本地存储、数据接口与网络连通性。">
+  <meta property="og:image" content="https://foldcraftlauncher.cn/media/img/thumbnail/thumbnail.webp">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" data-i18n-attr="content" data-i18n="troubleshoot.pageTitle" content="排障 - FCL下载站">
+  <meta name="twitter:description" data-i18n-attr="content" data-i18n="troubleshoot.description" content="检测浏览器环境、站点依赖、本地存储、数据接口与网络连通性。">
+  <meta name="twitter:image" content="https://foldcraftlauncher.cn/media/img/thumbnail/thumbnail.webp">
+  <link rel="canonical" href="https://foldcraftlauncher.cn/html/troubleshoot.html">
+
+  <style>
+.xf-ts-code {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, .06);
+  color: inherit;
+  font-family: var(--code-font-family);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  resize: vertical;
+}
+html[data-xf-theme="dark"] .xf-ts-code {
+  background: rgba(255, 255, 255, .08);
+}
+.xf-ts-scroll {
+  max-height: 360px;
+  overflow: auto;
+}
+.xf-ts-detail {
+  word-break: break-word;
+}
+.xf-ts-status {
+  white-space: nowrap;
+  font-weight: 500;
+}
+.xf-ts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.xf-ts-actions .mdui-btn {
+  flex: 1 1 auto;
+  margin: 0;
+}
+.xf-ts-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  z-index: 9999;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, .82);
+  color: #fff;
+  font-size: 14px;
+  pointer-events: none;
+}
+  </style>
+</head>
+
+<body class="mdui-appbar-with-toolbar mdui-container-fluid mdui-theme-layout-auto">
+  <div class="mdui-appbar mdui-appbar-fixed">
+    <div class="mdui-toolbar mdui-color-theme">
+      <a href="javascript: window.history.back();" class="mdui-btn mdui-btn-icon mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">arrow_back</i></a>
+      <a href="/" class="mdui-btn mdui-btn-icon mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">home</i></a>
+      <a href="" class="mdui-typo-title" data-i18n="troubleshoot.title">排障</a>
+      <div class="mdui-toolbar-spacer"></div>
+      <a href="javascript:void(0);" id="menu_btn" class="mdui-btn mdui-btn-icon mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">menu</i></a>
+    </div>
+  </div>
+
+  <div id="troubleshoot-content"></div>
+
+  <script src="https://unpkg.com/mdui@1.0.2/dist/js/mdui.min.js" integrity="sha384-Iw/ABpFbyL5jmtL3QSGm+kpo+Rnj0Cs4NoQm69VmGC7j4pcv5MbN55KVNMMyB4J6" crossorigin="anonymous" onerror="this.onerror=null;document.write('<scr'+'ipt src=\'/vendor/mdui/1.0.2/dist/js/mdui.min.js\'><\/scr'+'ipt>')"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ua-parser-js@2.0.7/dist/ua-parser.pack.min.js" integrity="sha384-oNwJBprnbSNmxE0QPx9wqRTwAK+pqEsaPvck8MrfISY9++JHom9qWn36x+XAnWE1" crossorigin="anonymous" onerror="this.onerror=null;document.write('<scr'+'ipt src=\'/vendor/ua-parser-js/2.0.7/ua-parser.pack.min.js\'><\/scr'+'ipt>')"></script>
+  <script type="module" src="/js/common.js"></script>
+  <script type="module" src="/js/troubleshoot.js"></script>
+
+</body>
+
+</html>
