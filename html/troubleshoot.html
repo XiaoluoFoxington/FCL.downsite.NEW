@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://sdk.51.la">
+
+  <link rel="stylesheet" href="https://unpkg.com/mdui@1.0.2/dist/css/mdui.min.css" integrity="sha384-wuqJ3gKnD2BDa/kF14f6SECESfcvVTsNruuVi3BOAk2mNDIOn/uvHdd+eMK7FY0b" crossorigin="anonymous" onerror="this.onerror=null;this.removeAttribute('integrity');this.removeAttribute('crossorigin');this.href='/vendor/mdui/1.0.2/dist/css/mdui.min.css'">
+  <link rel="stylesheet" href="https://unpkg.com/material-icons@1.13.14/iconfont/material-icons.css" integrity="sha256-hyKQMSVr7POLGjxEcB+AR+QcuJWYVx8xA57WW1Dnvlw=" crossorigin="anonymous" onerror="this.onerror=null;this.removeAttribute('integrity');this.removeAttribute('crossorigin');this.href='/vendor/material-icons/1.13.14/material-icons.css'">
+  <link rel="stylesheet" href="/css/mdui.theme.enhanced.css">
+  <link rel="stylesheet" href="/css/mdui.patch.css">
+  <link rel="stylesheet" href="/css/xf.css">
+  <link rel="stylesheet" href="/css/rtl.css">
+  <script>/* 提前按已保存的语言偏好设置 lang 与 RTL 方向，避免加载后布局翻转闪烁。RTL 语言代码与 js/common/i18n.js 保持一致。 */
+  try { var o = JSON.parse(localStorage.getItem('fdn-language-order') || 'null'); var l = (o && o[0]) || localStorage.getItem('fdn-language') || ''; if (l) { document.documentElement.lang = l; if (/^(ar|he|fa|ur|ps|dv|ku|sd)(-|$)/i.test(l)) { document.documentElement.dir = 'rtl'; } } } catch (e) {}
+  </script>
+  <link rel="icon" href="/data/software/114514/fdn_icon.avif">
+  <title data-i18n="troubleshoot.pageTitle">排障工具 - FCL下载站</title>
+  <meta name="description" data-i18n-attr="content" data-i18n="troubleshoot.description" content="检测FCL下载站运行环境、依赖加载、网络数据源与下载页架构检测结果，帮助排查访问异常。">
+  <meta property="og:title" data-i18n-attr="content" data-i18n="troubleshoot.pageTitle" content="排障工具 - FCL下载站">
+  <meta property="og:description" data-i18n-attr="content" data-i18n="troubleshoot.description" content="检测FCL下载站运行环境、依赖加载、网络数据源与下载页架构检测结果。">
+  <meta property="og:image" content="https://foldcraftlauncher.cn/media/img/thumbnail/thumbnail.webp">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" data-i18n-attr="content" data-i18n="troubleshoot.pageTitle" content="排障工具 - FCL下载站">
+  <meta name="twitter:description" data-i18n-attr="content" data-i18n="troubleshoot.description" content="检测FCL下载站运行环境、依赖加载、网络数据源与下载页架构检测结果。">
+  <meta name="twitter:image" content="https://foldcraftlauncher.cn/media/img/thumbnail/thumbnail.webp">
+  <link rel="canonical" href="https://foldcraftlauncher.cn/html/troubleshoot.html">
+</head>
+
+<body class="mdui-appbar-with-toolbar mdui-container-fluid mdui-theme-layout-auto">
+  <div class="mdui-appbar mdui-appbar-fixed">
+    <div class="mdui-toolbar mdui-color-theme">
+      <a href="javascript: window.history.back();" class="mdui-btn mdui-btn-icon mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">arrow_back</i></a>
+      <a href="/" class="mdui-btn mdui-btn-icon mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">home</i></a>
+      <a href="" class="mdui-typo-title" data-i18n="troubleshoot.title">排障工具</a>
+      <div class="mdui-toolbar-spacer"></div>
+      <a href="javascript:void(0);" id="menu_btn" class="mdui-btn mdui-btn-icon mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">menu</i></a>
+    </div>
+  </div>
+
+  <div>
+    <div class="mdui-panel" mdui-panel>
+
+      <!-- 概览 -->
+      <div class="mdui-panel-item mdui-panel-item-open">
+        <div class="mdui-panel-item-header mdui-ripple">
+          <div data-i18n="troubleshoot.summaryTitle">检测概览</div>
+          <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+        </div>
+        <div class="mdui-panel-item-body">
+          <div class="mdui-typo">
+            <p data-i18n="troubleshoot.intro">本页面用于检测当前浏览器环境、网站依赖、数据源连通性以及下载页架构检测，检测结果仅供排查参考。</p>
+          </div>
+          <div class="mdui-row xf-ts-actions">
+            <div class="mdui-col-xs-12 mdui-col-sm-6">
+              <button type="button" id="ts-refresh-btn" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">refresh</i> <span data-i18n="troubleshoot.refresh">重新检测</span></button>
+            </div>
+            <div class="mdui-col-xs-12 mdui-col-sm-6">
+              <button type="button" id="ts-copy-btn" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">content_copy</i> <span data-i18n="troubleshoot.copyReport">复制排障报告</span></button>
+            </div>
+          </div>
+          <div class="mdui-table-fluid" id="ts-summary-wrapper">
+            <table class="mdui-table xf-ts-table">
+              <thead>
+                <tr>
+                  <th data-i18n="troubleshoot.headerItem">项目</th>
+                  <th data-i18n="troubleshoot.headerValue">值</th>
+                </tr>
+              </thead>
+              <tbody id="ts-summary-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 运行环境 -->
+      <div class="mdui-panel-item mdui-panel-item-open">
+        <div class="mdui-panel-item-header mdui-ripple">
+          <div data-i18n="troubleshoot.envTitle">运行环境</div>
+          <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+        </div>
+        <div class="mdui-panel-item-body">
+          <div class="mdui-table-fluid" id="ts-env-wrapper">
+            <table class="mdui-table xf-ts-table">
+              <thead>
+                <tr>
+                  <th data-i18n="troubleshoot.headerItem">项目</th>
+                  <th data-i18n="troubleshoot.headerValue">值</th>
+                </tr>
+              </thead>
+              <tbody id="ts-env-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 架构检测 -->
+      <div class="mdui-panel-item mdui-panel-item-open">
+        <div class="mdui-panel-item-header mdui-ripple">
+          <div data-i18n="troubleshoot.archTitle">架构检测（模拟下载页）</div>
+          <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+        </div>
+        <div class="mdui-panel-item-body">
+          <div class="mdui-typo">
+            <p data-i18n="troubleshoot.archHint">与下载页使用相同的 ua-parser-js 与 js/domain/systemInfo.js 规则，检测结果只影响推荐行，不会隐藏其他下载项。</p>
+          </div>
+          <div class="mdui-table-fluid">
+            <table class="mdui-table xf-ts-table">
+              <thead>
+                <tr>
+                  <th data-i18n="troubleshoot.headerItem">项目</th>
+                  <th data-i18n="troubleshoot.headerValue">值</th>
+                </tr>
+              </thead>
+              <tbody id="ts-arch-summary-body"></tbody>
+            </table>
+          </div>
+          <div class="mdui-textfield mdui-textfield-floating-label">
+            <label class="mdui-textfield-label" for="ts-ua-input" data-i18n="troubleshoot.uaInputLabel">自定义 UA（留空则使用当前浏览器 UA）</label>
+            <textarea class="mdui-textfield-input" id="ts-ua-input" rows="3" dir="ltr" spellcheck="false"></textarea>
+          </div>
+          <div class="mdui-row xf-ts-actions">
+            <div class="mdui-col-xs-12 mdui-col-sm-6">
+              <button type="button" id="ts-ua-parse-btn" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">search</i> <span data-i18n="troubleshoot.uaParse">解析自定义 UA</span></button>
+            </div>
+            <div class="mdui-col-xs-12 mdui-col-sm-6">
+              <button type="button" id="ts-ua-reset-btn" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">undo</i> <span data-i18n="troubleshoot.uaReset">恢复当前 UA</span></button>
+            </div>
+          </div>
+          <div class="mdui-typo xf-ts-block-title" data-i18n="troubleshoot.systemMessages">下载页风格的系统信息消息</div>
+          <div id="ts-arch-messages" class="mdui-typo xf-ts-messages"></div>
+          <div class="mdui-typo xf-ts-block-title" data-i18n="troubleshoot.archRules">架构匹配规则测试</div>
+          <div class="mdui-typo">
+            <p data-i18n="troubleshoot.archRulesHint">按下表顺序逐条匹配，第一个命中的规则生效（arm64/x86_64 先于宽泛的 arm/x86）。</p>
+          </div>
+          <div class="mdui-table-fluid" id="ts-arch-rules-wrapper">
+            <table class="mdui-table xf-ts-table">
+              <thead>
+                <tr>
+                  <th data-i18n="troubleshoot.archRulesHeaderRule">规则（正则）</th>
+                  <th data-i18n="troubleshoot.archRulesHeaderArch">映射架构</th>
+                  <th data-i18n="troubleshoot.archRulesHeaderResult">当前匹配</th>
+                </tr>
+              </thead>
+              <tbody id="ts-arch-rules-body"></tbody>
+            </table>
+          </div>
+          <div class="mdui-panel" mdui-panel>
+            <div class="mdui-panel-item">
+              <div class="mdui-panel-item-header mdui-ripple">
+                <div data-i18n="troubleshoot.rawUa">完整 User-Agent</div>
+                <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+              </div>
+              <div class="mdui-panel-item-body">
+                <pre class="xf-ts-pre" id="ts-ua-raw"></pre>
+              </div>
+            </div>
+            <div class="mdui-panel-item">
+              <div class="mdui-panel-item-header mdui-ripple">
+                <div data-i18n="troubleshoot.parseResult">完整解析结果（JSON）</div>
+                <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+              </div>
+              <div class="mdui-panel-item-body">
+                <pre class="xf-ts-pre" id="ts-ua-parse-result"></pre>
+              </div>
+            </div>
+            <div class="mdui-panel-item">
+              <div class="mdui-panel-item-header mdui-ripple">
+                <div data-i18n="troubleshoot.uaData">navigator.userAgentData（如可用）</div>
+                <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+              </div>
+              <div class="mdui-panel-item-body">
+                <pre class="xf-ts-pre" id="ts-ua-data"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 功能与依赖 -->
+      <div class="mdui-panel-item mdui-panel-item-open">
+        <div class="mdui-panel-item-header mdui-ripple">
+          <div data-i18n="troubleshoot.featureTitle">功能与依赖检测</div>
+          <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+        </div>
+        <div class="mdui-panel-item-body">
+          <div class="mdui-table-fluid" id="ts-feature-wrapper">
+            <table class="mdui-table xf-ts-table">
+              <thead>
+                <tr>
+                  <th data-i18n="troubleshoot.featureHeaderItem">检测项</th>
+                  <th data-i18n="troubleshoot.featureHeaderStatus">状态</th>
+                  <th data-i18n="troubleshoot.featureHeaderDetail">详情</th>
+                </tr>
+              </thead>
+              <tbody id="ts-feature-body"></tbody>
+            </table>
+          </div>
+          <div class="mdui-row xf-ts-actions">
+            <div class="mdui-col-xs-12 mdui-col-sm-4">
+              <button type="button" id="ts-test-lazy-btn" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">verified_user</i> <span data-i18n="troubleshoot.testLazy">测试远程内容安全模块</span></button>
+            </div>
+            <div class="mdui-col-xs-12 mdui-col-sm-4">
+              <button type="button" id="ts-test-toast-btn" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">notifications</i> <span data-i18n="troubleshoot.testToast">测试 Toast</span></button>
+            </div>
+            <div class="mdui-col-xs-12 mdui-col-sm-4">
+              <button type="button" id="ts-test-snackbar-btn" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">message</i> <span data-i18n="troubleshoot.testSnackbar">测试 Snackbar</span></button>
+            </div>
+          </div>
+          <p class="mdui-typo xf-ts-lazy-result" id="ts-lazy-result"></p>
+        </div>
+      </div>
+
+      <!-- 数据源与网络 -->
+      <div class="mdui-panel-item mdui-panel-item-open">
+        <div class="mdui-panel-item-header mdui-ripple">
+          <div data-i18n="troubleshoot.endpointTitle">数据源与网络连通性</div>
+          <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+        </div>
+        <div class="mdui-panel-item-body">
+          <div class="mdui-typo">
+            <p data-i18n="troubleshoot.endpointHint">通过网站统一的 HTTP 客户端请求本站关键数据源与模板，测试网络与数据可用性。</p>
+          </div>
+          <button type="button" id="ts-endpoint-retry-btn" class="mdui-btn mdui-btn-block mdui-btn-raised mdui-ripple"><i class="mdui-icon material-icons" aria-hidden="true">sync</i> <span data-i18n="troubleshoot.endpointRetry">重新检测数据源</span></button>
+          <div class="mdui-table-fluid" id="ts-endpoint-wrapper">
+            <table class="mdui-table xf-ts-table">
+              <thead>
+                <tr>
+                  <th data-i18n="troubleshoot.endpointHeaderResource">资源</th>
+                  <th data-i18n="troubleshoot.endpointHeaderStatus">状态</th>
+                  <th data-i18n="troubleshoot.endpointHeaderTime">耗时</th>
+                  <th data-i18n="troubleshoot.endpointHeaderDetail">详情</th>
+                </tr>
+              </thead>
+              <tbody id="ts-endpoint-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 本地存储（默认折叠） -->
+      <div class="mdui-panel-item" id="ts-storage-panel">
+        <div class="mdui-panel-item-header mdui-ripple">
+          <div data-i18n="troubleshoot.storageTitle">本地存储与站点偏好</div>
+          <i class="mdui-panel-item-arrow mdui-icon material-icons">keyboard_arrow_down</i>
+        </div>
+        <div class="mdui-panel-item-body">
+          <div class="mdui-typo">
+            <p data-i18n="troubleshoot.storageHint">列出当前站点在 localStorage 与 sessionStorage 中的数据，可能包含隐私信息，请勿随意分享给他人。</p>
+          </div>
+          <div class="mdui-table-fluid" id="ts-storage-wrapper">
+            <table class="mdui-table xf-ts-table">
+              <thead>
+                <tr>
+                  <th data-i18n="troubleshoot.storageHeaderArea">存储位置</th>
+                  <th data-i18n="troubleshoot.storageHeaderKey">键</th>
+                  <th data-i18n="troubleshoot.storageHeaderValue">值</th>
+                </tr>
+              </thead>
+              <tbody id="ts-storage-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/mdui@1.0.2/dist/js/mdui.min.js" integrity="sha384-Iw/ABpFbyL5jmtL3QSGm+kpo+Rnj0Cs4NoQm69VmGC7j4pcv5MbN55KVNMMyB4J6" crossorigin="anonymous" onerror="this.onerror=null;document.write('<scr'+'ipt src=\'/vendor/mdui/1.0.2/dist/js/mdui.min.js\'><\/scr'+'ipt>')"></script>
+  <!-- UA Parser：排障页需要模拟下载页的架构检测。 -->
+  <script src="https://cdn.jsdelivr.net/npm/ua-parser-js@2.0.7/dist/ua-parser.pack.min.js" integrity="sha384-oNwJBprnbSNmxE0QPx9wqRTwAK+pqEsaPvck8MrfISY9++JHom9qWn36x+XAnWE1" crossorigin="anonymous" onerror="this.onerror=null;document.write('<scr'+'ipt src=\'/vendor/ua-parser-js/2.0.7/ua-parser.pack.min.js\'><\/scr'+'ipt>')"></script>
+  <script type="module" src="/js/common.js"></script>
+  <script type="module" src="/js/troubleshoot.js"></script>
+
+</body>
+
+</html>

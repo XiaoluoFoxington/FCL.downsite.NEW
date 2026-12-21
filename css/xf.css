@@ -724,3 +724,126 @@ html[data-xf-theme="light"] .sortable-table-indicator {
   padding: 16px;
   font-style: italic;
 }
+
+/* ==================== 排障页 ==================== */
+.xf-ts-actions {
+  margin: 8px 0 12px;
+}
+
+.xf-ts-actions .mdui-col {
+  margin-bottom: 8px;
+}
+
+.xf-ts-table td,
+.xf-ts-table th {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.xf-ts-key {
+  min-width: 120px;
+}
+
+.xf-ts-code {
+  font-family: var(--code-font-family);
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.xf-ts-number {
+  white-space: nowrap;
+}
+
+.xf-ts-status-cell {
+  white-space: nowrap;
+}
+
+.xf-ts-empty {
+  text-align: center;
+  padding: 16px;
+  font-style: italic;
+}
+
+.xf-ts-badge {
+  display: inline-block;
+  padding: 0 8px;
+  line-height: 20px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.xf-ts-badge-pass {
+  background-color: rgba(76, 175, 80, 0.18);
+  color: #2e7d32;
+}
+
+.xf-ts-badge-fail {
+  background-color: rgba(244, 67, 54, 0.18);
+  color: #c62828;
+}
+
+.xf-ts-badge-warn {
+  background-color: rgba(255, 152, 0, 0.2);
+  color: #e65100;
+}
+
+.xf-ts-badge-info {
+  background-color: rgba(33, 150, 243, 0.18);
+  color: #1565c0;
+}
+
+html[data-xf-theme="dark"] .xf-ts-badge-pass {
+  color: #81c784;
+}
+
+html[data-xf-theme="dark"] .xf-ts-badge-fail {
+  color: #e57373;
+}
+
+html[data-xf-theme="dark"] .xf-ts-badge-warn {
+  color: #ffb74d;
+}
+
+html[data-xf-theme="dark"] .xf-ts-badge-info {
+  color: #64b5f6;
+}
+
+.xf-ts-row-hit td {
+  background-color: rgba(76, 175, 80, 0.12);
+}
+
+.xf-ts-block-title {
+  font-weight: 500;
+  margin: 16px 0 8px;
+}
+
+.xf-ts-messages ul {
+  list-style: none;
+  padding-left: 0;
+  margin: 8px 0;
+}
+
+.xf-ts-messages li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.xf-ts-pre {
+  margin: 0;
+  padding: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-family: var(--code-font-family);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.xf-ts-lazy-result {
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
