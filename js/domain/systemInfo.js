@@ -12,7 +12,7 @@ import { t } from '../common/i18n.js';
 
 // 顺序很重要：arm64/x86_64 必须先于更宽泛的 arm/x86 匹配。
 
-export const ARCHITECTURE_RULES = [
+const ARCHITECTURES = [
   { pattern: /aarch64|arm64|armv8/i, name: 'arm64-v8a' },
   { pattern: /armeabi-v7a|armv7|\barm\b/i, name: 'armeabi-v7a' },
   { pattern: /x86_64|x64|amd64/i, name: 'x86_64' },
@@ -24,16 +24,6 @@ export const ARCHITECTURE_RULES = [
   // 允许尾随版本号（universal2）以覆盖手写文件名中 `app-universal2.dmg` 这类写法。
   { pattern: /(^|[\s._\-/])(?:all|universal\d*)([\s._\-/]|$)/i, name: 'all' },
 ];
-
-/**
- * 按既定顺序匹配架构名称；无法识别时返回 null。
- * @param {string} value 待匹配字符串（CPU 架构或文件名/地址）
- * @returns {string|null}
- */
-export function matchArchitecture(value) {
-  if (!value) return null;
-  return ARCHITECTURE_RULES.find(({ pattern }) => pattern.test(value))?.name || null;
-}
 
 /**
  * 从 UAParser 读取系统、浏览器和 CPU 信息。
@@ -48,7 +38,7 @@ export function detectSystemInfo() {
   const cpuArchitecture = result.cpu.architecture || navigator.platform || '';
   return {
     fullResult: result,
-    matchedArchitecture: matchArchitecture(cpuArchitecture),
+    matchedArchitecture: ARCHITECTURES.find(({ pattern }) => pattern.test(cpuArchitecture))?.name || null,
   };
 }
 
@@ -60,8 +50,8 @@ export function inferArchitecture(item) {
   // 线路显式提供的 architecture 优先级最高；文件名推断仅作为兼容旧镜像的后备。
   if (item.architecture) return item.architecture;
   const source = `${item.downloadUrl || ''} ${item.name || ''}`;
-  const matched = matchArchitecture(source);
-  if (matched) return matched;
+  const matched = ARCHITECTURES.find(({ pattern }) => pattern.test(source));
+  if (matched) return matched.name;
   if (source.includes('ZalithLauncher')) return 'all';
   return '';
 }
