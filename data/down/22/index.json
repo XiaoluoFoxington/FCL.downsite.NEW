@@ -1,9 +1,14 @@
 [
   {
+    "name": "13.0.0-release-2026122201",
+    "nextUrl": "/data/down/22/auto/2026/12/22/13.0.0.json",
+    "tag": "13.0.0",
+    "default": true
+  },
+  {
     "name": "12.9.0-release-2026121004",
     "nextUrl": "/data/down/22/auto/2026/12/10/12.9.0.json",
-    "tag": "12.9.0",
-    "default": true
+    "tag": "12.9.0"
   },
   {
     "name": "12.8.0-release-2026120301",
