@@ -439,7 +439,7 @@ function Get-SavedWifiProfileName {
         if ($colon -lt 0) { continue }
         $name = $line.Substring($colon + 1).Trim()
         if (-not $name) { continue }
-        $detail = (& $command.Source wlan show profile name=$name 2>&1 | Out-String)
+        $detail = (& $command.Source wlan show profile name="$name" 2>&1 | Out-String)
         $ssidMatch = [regex]::Match($detail, '(?im)^\s*SSID\s+name\s*:\s*"?(.*?)"?\s*$')
         if ($ssidMatch.Success -and $ssidMatch.Groups[1].Value.Trim() -eq $Ssid) { return $name }
         if ($name -eq $Ssid) { return $name }
@@ -447,19 +447,67 @@ function Get-SavedWifiProfileName {
     return ''
 }
 
+function Get-WifiProfileSsid {
+    param([string]$ProfileName)
+    if ([string]::IsNullOrWhiteSpace($ProfileName)) { return '' }
+    try {
+        $netsh = (Get-Command netsh.exe -ErrorAction Stop).Source
+        $detail = (& $netsh wlan show profile name="$ProfileName" 2>&1 | Out-String)
+        $ssidMatch = [regex]::Match($detail, '(?im)^\s*SSID\s+name\s*:\s*"?(.*?)"?\s*$')
+        if ($ssidMatch.Success) { return $ssidMatch.Groups[1].Value.Trim().Trim('"') }
+    }
+    catch { }
+    return ''
+}
+
+function Test-WifiProfileExists {
+    param([string]$ProfileName)
+    if ([string]::IsNullOrWhiteSpace($ProfileName)) { return $false }
+    try {
+        $netsh = (Get-Command netsh.exe -ErrorAction Stop).Source
+        $profiles = (& $netsh wlan show profiles 2>&1 | Out-String)
+        foreach ($line in ($profiles -split "`r?`n")) {
+            $colon = $line.IndexOf(':')
+            if ($colon -lt 0) { continue }
+            $name = $line.Substring($colon + 1).Trim().Trim('"')
+            if ($name -eq $ProfileName) { return $true }
+        }
+    }
+    catch { }
+    return $false
+}
+
+function Resolve-AutoSyncProfileName {
+    # 脚本自建 WiFi 配置的命名策略：
+    #   random（默认）→ fdn-autosync-<随机串>，本轮结束即删
+    #   ssid          → 跟随 SSID，保留可复用
+    #   custom        → 自定义名称（wifi.profileName），保留可复用
+    param($Wifi, [string]$Ssid, [string]$Mode = '')
+    if (-not $Mode) { $Mode = [string](Get-ConfigPathValue $Wifi 'profileNameMode' 'random') }
+    if ($Mode -eq 'ssid' -and -not [string]::IsNullOrWhiteSpace($Ssid)) { return $Ssid }
+    if ($Mode -eq 'custom') {
+        $custom = ([string](Get-ConfigPathValue $Wifi 'profileName' '')).Trim()
+        if ($custom) { return $custom }
+        Write-RoundLog 'WiFi：已选择自定义配置文件名但名称为空，回退为随机命名' 'WARN'
+    }
+    return 'fdn-autosync-' + [guid]::NewGuid().ToString('N')
+}
+
 function Add-TemporaryWifiProfile {
-    param([string]$Ssid, [string]$Password)
+    param([string]$Ssid, [string]$Password, [string]$ProfileName = '')
     $netsh = (Get-Command netsh.exe -ErrorAction Stop).Source
+    if ([string]::IsNullOrWhiteSpace($ProfileName)) { $ProfileName = 'fdn-autosync-' + [guid]::NewGuid().ToString('N') }
     $safeSsid = [System.Security.SecurityElement]::Escape($Ssid)
     $safePassword = [System.Security.SecurityElement]::Escape($Password)
-    $profileName = 'fdn-autosync-' + [guid]::NewGuid().ToString('N')
-    $xml = '<?xml version="1.0"?><WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1"><name>' + $profileName + '</name><SSIDConfig><SSID><name>' + $safeSsid + '</name></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>manual</connectionMode><MSM><security><authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption><sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>' + $safePassword + '</keyMaterial></sharedKey></security></MSM></WLANProfile>'
+    $safeName = [System.Security.SecurityElement]::Escape($ProfileName)
+    if (Test-WifiProfileExists $ProfileName) { $null = & $netsh wlan delete profile name="$ProfileName" 2>&1 }
+    $xml = '<?xml version="1.0"?><WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1"><name>' + $safeName + '</name><SSIDConfig><SSID><name>' + $safeSsid + '</name></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>manual</connectionMode><MSM><security><authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption><sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>' + $safePassword + '</keyMaterial></sharedKey></security></MSM></WLANProfile>'
     $profilePath = Join-Path ([System.IO.Path]::GetTempPath()) ('fdn-wifi-' + [guid]::NewGuid().ToString('N') + '.xml')
     try {
         [System.IO.File]::WriteAllText($profilePath, $xml, (New-Object System.Text.UTF8Encoding($true)))
         $output = & $netsh wlan add profile filename=$profilePath user=current 2>&1
         if ($LASTEXITCODE -ne 0) { throw '无法安装临时 WiFi 配置' }
-        return $profileName
+        return $ProfileName
     }
     finally { Remove-Item -LiteralPath $profilePath -Force -ErrorAction SilentlyContinue }
 }
@@ -475,17 +523,23 @@ function Wait-ForWifiConnection {
 }
 
 function Remove-StaleAutoSyncWifiProfiles {
-    # 上轮若被关机/断电/杀进程打断，finally 不执行，临时 WiFi 配置会残留。
-    # 每轮开始先扫一遍，把我们命名的残留配置清掉，保证自愈。
+    # 上轮若被关机/断电/杀进程打断，finally 不执行，随机命名的 WiFi 配置会残留。
+    # 每轮开始先扫一遍，把我们命名的残留配置清掉，保证自愈；
+    # 但绝不能删当前正在使用的那个（例如用户手动连上了这个网络），否则会把人家的连接顶掉。
     $netsh = (Get-Command netsh.exe -ErrorAction Stop).Source
+    $connectedSsid = Get-ConnectedSsid
     $profiles = (& $netsh wlan show profiles 2>&1 | Out-String)
     foreach ($line in ($profiles -split "`r?`n")) {
         $colon = $line.IndexOf(':')
         if ($colon -lt 0) { continue }
         $name = $line.Substring($colon + 1).Trim().Trim('"')
         if ($name -notlike 'fdn-autosync-*') { continue }
+        if ($connectedSsid -and (Get-WifiProfileSsid $name) -eq $connectedSsid) {
+            Write-RoundLog ('跳过清理正在使用的 WiFi 配置：' + $name) 'WARN'
+            continue
+        }
         try {
-            $null = & $netsh wlan delete profile name=$name 2>&1
+            $null = & $netsh wlan delete profile name="$name" 2>&1
             if ($LASTEXITCODE -eq 0) { Write-RoundLog ('已清理残留的临时 WiFi 配置：' + $name) 'WARN' }
         }
         catch { Write-RoundLog ('清理临时 WiFi 配置失败：' + $name) 'WARN' }
@@ -495,11 +549,15 @@ function Remove-StaleAutoSyncWifiProfiles {
 function Start-WifiPreparation {
     param($Config)
     $wifi = Get-ConfigPathValue $Config 'wifi' ([pscustomobject]@{})
-    $prepared = [pscustomobject]@{ ConnectedByUs = $false; CreatedProfile = $false; Ssid = ''; ProfileName = ''; Warning = '' }
+    $prepared = [pscustomobject]@{ ConnectedByUs = $false; CreatedProfile = $false; Ssid = ''; ProfileName = ''; StartedWithNetwork = $false; RetainProfile = $false }
     if (-not [bool](Get-ConfigPathValue $wifi 'enabled' $false)) { return $prepared }
     $ssid = [string](Get-ConfigPathValue $wifi 'ssid' '')
     if ([string]::IsNullOrWhiteSpace($ssid)) { throw 'WiFi 管理已启用但 SSID 为空' }
-    if (-not [bool](Get-ConfigPathValue $wifi 'alwaysConnect' $false) -and (Test-NetworkAvailable)) { return $prepared }
+    # 记录本轮开始时的网络状态：开始时已有网（或已连着目标 WiFi）的话，
+    # 结束阶段绝不自动断开/删除配置；只有「开始时无网、由本轮自动连上」才在结束后断开。
+    $startedWithNetwork = Test-NetworkAvailable
+    $prepared.StartedWithNetwork = $startedWithNetwork
+    if (-not [bool](Get-ConfigPathValue $wifi 'alwaysConnect' $false) -and $startedWithNetwork) { return $prepared }
     if ((Get-ConnectedSsid) -eq $ssid) { return $prepared }
 
     $netsh = (Get-Command netsh.exe -ErrorAction Stop).Source
@@ -510,29 +568,54 @@ function Start-WifiPreparation {
     }
     if (-not $profileName) { $profileName = $ssid }
     $connected = $false
-    $output = & $netsh wlan connect name=$profileName ssid=$ssid 2>&1
+    $output = & $netsh wlan connect name="$profileName" ssid="$ssid" 2>&1
     if ($LASTEXITCODE -eq 0) { $connected = Wait-ForWifiConnection $ssid 20 }
     else { Write-RoundLog ('WiFi：连接请求失败（netsh 退出码 ' + $LASTEXITCODE + '）') 'WARN' }
     if (-not $connected -and -not [string]::IsNullOrEmpty([string](Get-ConfigPathValue $wifi 'password' ''))) {
-        $temporaryProfileName = Add-TemporaryWifiProfile $ssid ([string](Get-ConfigPathValue $wifi 'password' ''))
-        $prepared.CreatedProfile = $true
-        $profileName = [string]$temporaryProfileName
-        Write-RoundLog ('WiFi：已保存配置不可用，改用临时配置「' + $profileName + '」连接（本轮结束即删）')
-        try {
-            $output = & $netsh wlan connect name=$profileName ssid=$ssid 2>&1
-            if ($LASTEXITCODE -eq 0) { $connected = Wait-ForWifiConnection $ssid 25 }
-        }
-        catch {
-            # ErrorActionPreference=Stop 下 netsh 的 stderr 也可能抛 terminating error；
-            # 无论如何先把本轮临时配置删掉再抛，防止残留。
-            if ($prepared.CreatedProfile) {
-                $null = & $netsh wlan delete profile name=$profileName 2>&1
+        $mode = [string](Get-ConfigPathValue $wifi 'profileNameMode' 'random')
+        $retain = ($mode -eq 'ssid' -or $mode -eq 'custom')
+        $desiredName = Resolve-AutoSyncProfileName $wifi $ssid $mode
+        # 稳定命名（跟随 SSID / 自定义）：已有同名且 SSID 一致的配置先复用，不重复创建。
+        if ($retain -and (Test-WifiProfileExists $desiredName)) {
+            $existingSsid = Get-WifiProfileSsid $desiredName
+            if ($existingSsid -and $existingSsid -ne $ssid) {
+                Write-RoundLog ('WiFi：配置名「' + $desiredName + '」已被其他 SSID 占用，本轮改用随机配置名') 'WARN'
+                $retain = $false
+                $desiredName = 'fdn-autosync-' + [guid]::NewGuid().ToString('N')
             }
-            throw
+            else {
+                Write-RoundLog ('WiFi：复用已有配置「' + $desiredName + '」连接')
+                $profileName = $desiredName
+                try {
+                    $output = & $netsh wlan connect name="$desiredName" ssid="$ssid" 2>&1
+                    if ($LASTEXITCODE -eq 0) { $connected = Wait-ForWifiConnection $ssid 25 }
+                }
+                catch { }
+            }
+        }
+        if (-not $connected) {
+            $temporaryProfileName = Add-TemporaryWifiProfile $ssid ([string](Get-ConfigPathValue $wifi 'password' '')) $desiredName
+            $prepared.CreatedProfile = $true
+            $prepared.RetainProfile = $retain
+            $profileName = [string]$temporaryProfileName
+            if ($retain) { Write-RoundLog ('WiFi：已保存配置不可用，改用配置「' + $profileName + '」连接（结束后保留可复用）') }
+            else { Write-RoundLog ('WiFi：已保存配置不可用，改用临时配置「' + $profileName + '」连接（本轮结束即删）') }
+            try {
+                $output = & $netsh wlan connect name="$profileName" ssid="$ssid" 2>&1
+                if ($LASTEXITCODE -eq 0) { $connected = Wait-ForWifiConnection $ssid 25 }
+            }
+            catch {
+                # ErrorActionPreference=Stop 下 netsh 的 stderr 也可能抛 terminating error；
+                # 无论如何先把本轮临时配置删掉再抛，防止残留。
+                if ($prepared.CreatedProfile) {
+                    $null = & $netsh wlan delete profile name="$profileName" 2>&1
+                }
+                throw
+            }
         }
     }
     if (-not $connected) {
-        if ($prepared.CreatedProfile) { $null = & $netsh wlan delete profile name=$profileName 2>&1 }
+        if ($prepared.CreatedProfile) { $null = & $netsh wlan delete profile name="$profileName" 2>&1 }
         throw ('无法连接指定 WiFi 或联网检查未通过（SSID：' + $ssid + '）')
     }
     $prepared.ConnectedByUs = $true
@@ -544,35 +627,53 @@ function Start-WifiPreparation {
 function Complete-WifiPreparation {
     param($Config, $Prepared, [bool]$Failed)
     $wifi = Get-ConfigPathValue $Config 'wifi' ([pscustomobject]@{})
+    $startedWithNetwork = [bool](Get-ConfigPathValue $Prepared 'StartedWithNetwork' $false)
+    # 开始时就有网（含用户手动连上了目标 WiFi，或「总是连」强制切换过）：
+    # 结束阶段保持开始时的网络现状 —— 不断开、不删除配置，避免把用户的连接顶掉。
+    if ($startedWithNetwork) {
+        if ($Prepared.ConnectedByUs -or $Prepared.CreatedProfile) {
+            Write-RoundLog '结束阶段：开始时已有网络，保持网络现状，不执行断开与清理'
+        }
+        return
+    }
+    $retainProfile = [bool](Get-ConfigPathValue $Prepared 'RetainProfile' $false)
+    $forgetOnDisconnect = [bool](Get-ConfigPathValue $wifi 'forgetOnDisconnect' $false)
     $netsh = (Get-Command netsh.exe -ErrorAction Stop).Source
     $shouldDisconnect = $Prepared.ConnectedByUs -and [bool](Get-ConfigPathValue $wifi 'disconnectAfter' $false) -and (-not $Failed -or [bool](Get-ConfigPathValue $wifi 'disconnectEvenOnFailure' $true))
+    $disconnected = $false
     # 断开与删除必须互相独立：前者失败绝不能跳过后者的清理。
     if ($shouldDisconnect) {
         try {
             if ((Get-ConnectedSsid) -eq $Prepared.Ssid) {
                 $null = & $netsh wlan disconnect 2>&1
                 if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段断开 WiFi 失败' 'WARN' }
-                else { Write-RoundLog ('结束阶段：已断开本轮连接的 WiFi（' + $Prepared.Ssid + '）') }
+                else {
+                    $disconnected = $true
+                    Write-RoundLog ('结束阶段：已断开本轮连接的 WiFi（' + $Prepared.Ssid + '）')
+                }
             }
             else { Write-RoundLog '结束阶段未断开：当前网络已不是本轮连接的 WiFi' 'WARN' }
         }
         catch { Write-RoundLog ('结束阶段断开 WiFi 失败：' + $_.Exception.Message) 'WARN' }
     }
-    # 只要是本轮为了连接而新建的 profile，就清掉它；不影响用户原来保存的配置。
+    $deleteProfile = $false
     if ($Prepared.CreatedProfile) {
+        if ($retainProfile) {
+            # 跟随 SSID / 自定义命名：断开后保留配置以便下轮复用（除非显式勾了「并忘记」且断开成功）。
+            if ($shouldDisconnect -and $forgetOnDisconnect -and $disconnected) { $deleteProfile = $true }
+            else { Write-RoundLog ('结束阶段：已保留 WiFi 配置「' + $Prepared.ProfileName + '」') }
+        }
+        else { $deleteProfile = $true }
+    }
+    elseif ($shouldDisconnect -and $disconnected -and $forgetOnDisconnect) { $deleteProfile = $true }
+    if ($deleteProfile) {
         try {
-            $null = & $netsh wlan delete profile name=$Prepared.ProfileName 2>&1
-            if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段删除本轮临时 WiFi 配置失败' 'WARN' }
+            $null = & $netsh wlan delete profile name="$($Prepared.ProfileName)" 2>&1
+            if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段删除 WiFi 配置失败' 'WARN' }
+            elseif ($retainProfile) { Write-RoundLog ('结束阶段：已按「并忘记」删除 WiFi 配置「' + $Prepared.ProfileName + '」') }
             else { Write-RoundLog ('结束阶段：已删除本轮临时 WiFi 配置「' + $Prepared.ProfileName + '」') }
         }
-        catch { Write-RoundLog ('结束阶段删除本轮临时 WiFi 配置失败：' + $_.Exception.Message) 'WARN' }
-    }
-    elseif ($shouldDisconnect -and [bool](Get-ConfigPathValue $wifi 'forgetOnDisconnect' $false)) {
-        try {
-            $null = & $netsh wlan delete profile name=$Prepared.ProfileName 2>&1
-            if ($LASTEXITCODE -ne 0) { Write-RoundLog '结束阶段删除指定 WiFi 配置失败' 'WARN' }
-        }
-        catch { Write-RoundLog ('结束阶段删除指定 WiFi 配置失败：' + $_.Exception.Message) 'WARN' }
+        catch { Write-RoundLog ('结束阶段删除 WiFi 配置失败：' + $_.Exception.Message) 'WARN' }
     }
 }
 
@@ -772,7 +873,7 @@ function Invoke-AutoSyncRound {
         message = ''; stats = $null; error = $null; stages = @(); warnings = @(); committed = $false; pushed = $false
     }
     $timer = [Diagnostics.Stopwatch]::StartNew()
-    $prepared = [pscustomobject]@{ ConnectedByUs = $false; CreatedProfile = $false; Ssid = ''; ProfileName = '' }
+    $prepared = [pscustomobject]@{ ConnectedByUs = $false; CreatedProfile = $false; Ssid = ''; ProfileName = ''; StartedWithNetwork = $false; RetainProfile = $false }
     $failed = $false
     $internalError = $false
     $expectedFailure = $false

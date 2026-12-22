@@ -215,6 +215,7 @@ fdn-autosync-tray
       优先使用已保存密码（勾选）
       不检查网络，总是连（勾选）
       失败时跳过整次（勾选）
+      配置文件名 > 随机 / 跟随SSID / 自定义 / 设定自定义名称(随机)…
     GH可达性检查 >
       总开关（勾选）
       设定尝试次数(3次)…
@@ -273,7 +274,8 @@ fdn-autosync-tray
   "startup": { "enabled": false, "runOnStart": true },
   "scheduler": { "intervalMinutes": 10, "catchUpOnWake": true, "expectedFailureRetryMinutes": 3 },
   "wifi": { "enabled": false, "ssid": "", "password": "", "useSavedFirst": true, "alwaysConnect": false,
-            "skipOnFailure": true, "disconnectAfter": false, "disconnectEvenOnFailure": true, "forgetOnDisconnect": false },
+            "skipOnFailure": true, "profileNameMode": "random", "profileName": "",
+            "disconnectAfter": false, "disconnectEvenOnFailure": true, "forgetOnDisconnect": false },
   "stages": {
     "check":  { "enabled": true, "attempts": 3, "waitSeconds": 5 },
     "pull":   { "enabled": true, "strategy": "rebase" },
@@ -359,12 +361,17 @@ Prepare（检查工作区，必要时连 WiFi，随后做 GitHub 可达性检查
 
 临时配置的几个要点：
 
-- 配置名固定为 `fdn-autosync-<随机串>`（与 SSID 无关），**本轮结束即删**（失败也删，进程被杀残留的会在下一轮开头清掉）。
-  「并忘记」只影响用户自己保存的配置，与临时配置无关
-- Windows 的 WiFi 列表显示的是**配置名而非 SSID**，所以连接期间列表里会把目标网络显示成 `fdn-autosync-…`；
-  正常情况下本轮结束、临时配置删除后就恢复显示 SSID。若删除后名字仍未恢复，是系统界面的显示缓存，
+- 配置名可在「配置文件名」里选择：`随机`（默认，`fdn-autosync-<随机串>`，本轮结束即删）、
+  `跟随SSID`（配置名 = SSID，保留可复用）、`自定义`（用 `wifi.profileName` 指定的名称，保留可复用）。
+  稳定命名时若系统里已有同名同 SSID 的配置会直接复用，结束只断开不删除（除非勾了「并忘记」）；
+  随机配置失败也删，进程被杀残留的会在下一轮开头清掉（正在使用中的不会删）
+- Windows 的 WiFi 列表显示的是**配置名而非 SSID**，所以连接期间列表里会把目标网络显示成配置名；
+  默认随机命名在本轮结束、临时配置删除后恢复显示 SSID。若删除后名字仍未恢复，是系统界面的显示缓存，
   手动忘记一次即可；若 `netsh wlan show profiles` 里长期存在 `fdn-autosync-…`，说明删除失败了，查 run.log 里的「结束阶段」告警
 - 临时配置的加密方式硬编码为 **WPA2-Personal（WPA2PSK + AES）**；WPA3/开放网络/802.1X 企业网暂不支持（改配置需改 round.ps1 的 profile XML）
+- **断开判定按本轮开始时的状态**：开始时已有网（包括用户手动连上目标 WiFi）就绝不自动断开或清理；
+  开始时无网、由本轮自动连上，结束才按「同步后断开指定WiFi」设置断开。
+  开了「不检查网络，总是连」时允许在有网时切换，但结束时同样绝不自动断开，保持切换后的连接
 
 「有没有网」的判据：依次探测 `223.5.5.5:53` / `119.29.29.29:53` / `www.baidu.com:443`，任一连通即算有网。
 **不拿 GitHub 判断有网**——GFW 间歇性阻断时 GH 的 TCP 也会失败，用它会误判成「没网」而错误触发 WiFi 重连。

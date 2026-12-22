@@ -129,6 +129,12 @@ test('真实菜单树：准备阶段保留「无网时连指定WiFi」外层', {
   assert.ok(wifi.includes('优先使用已保存密码'), '缺「优先使用已保存密码」');
   assert.ok(wifi.includes('不检查网络，总是连'), '缺「不检查网络，总是连」');
   assert.ok(wifi.includes('失败时跳过整次'), '缺「失败时跳过整次」');
+  const profileName = childrenOf(tree, '配置/准备阶段/无网时连指定WiFi/配置文件名');
+  assert.ok(profileName !== null, '缺「配置文件名」子菜单');
+  assert.ok(profileName.includes('随机'), '配置文件名缺「随机」');
+  assert.ok(profileName.includes('跟随SSID'), '配置文件名缺「跟随SSID」');
+  assert.ok(profileName.includes('自定义'), '配置文件名缺「自定义」');
+  assert.ok(hasChildStartingWith(tree, '配置/准备阶段/无网时连指定WiFi/配置文件名', '设定自定义名称'), '缺「设定自定义名称」');
 });
 
 test('真实菜单树：GH可达性检查升为独立 check阶段', { skip: SKIP }, () => {

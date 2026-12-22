@@ -137,7 +137,7 @@ function New-DefaultConfig {
         runtime = [pscustomobject]@{ nodePath = ''; syncTimeoutMinutes = 120; pullTimeoutMinutes = 10; pushTimeoutMinutes = 5 }
         startup = [pscustomobject]@{ enabled = $false; runOnStart = $true }
         scheduler = [pscustomobject]@{ intervalMinutes = 10; catchUpOnWake = $true; expectedFailureRetryMinutes = 3 }
-        wifi = [pscustomobject]@{ enabled = $false; ssid = ''; password = ''; useSavedFirst = $true; alwaysConnect = $false; skipOnFailure = $true; disconnectAfter = $false; disconnectEvenOnFailure = $true; forgetOnDisconnect = $false }
+        wifi = [pscustomobject]@{ enabled = $false; ssid = ''; password = ''; useSavedFirst = $true; alwaysConnect = $false; skipOnFailure = $true; profileNameMode = 'random'; profileName = ''; disconnectAfter = $false; disconnectEvenOnFailure = $true; forgetOnDisconnect = $false }
         stages = [pscustomobject]@{
             check = [pscustomobject]@{ enabled = $true; attempts = 3; waitSeconds = 5 }
             pull = [pscustomobject]@{ enabled = $true; strategy = 'rebase' }
@@ -721,6 +721,11 @@ function Build-ConfigMenu {
     Add-ConfigToggle $wifi '优先使用已保存密码' 'wifi.useSavedFirst'
     Add-ConfigToggle $wifi '不检查网络，总是连' 'wifi.alwaysConnect'
     Add-ConfigToggle $wifi '失败时跳过整次' 'wifi.skipOnFailure'
+    $profileName = New-SubMenu $wifi '配置文件名'
+    Add-ConfigRadio $profileName '随机' 'wifi.profileNameMode' 'random'
+    Add-ConfigRadio $profileName '跟随SSID' 'wifi.profileNameMode' 'ssid'
+    Add-ConfigRadio $profileName '自定义' 'wifi.profileNameMode' 'custom'
+    Add-TextConfigItem $profileName '设定自定义名称' 'wifi.profileName' 'WiFi 配置文件名' '配置文件名（仅自定义模式生效）' $false '随机'
 
     # ================= check阶段 =================
     # round.ps1 的独立阶段（GitHub 可达性探测）；原先收在「准备阶段」下属于历史包袱。
