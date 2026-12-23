@@ -38,7 +38,7 @@
   },
   {
     "softwareId": 15,
-    "githubRepo": "Mystic-Stars/Axolotl",
+    "githubRepo": "Axolotl-Launcher/Axolotl",
     "mode": "name",
     "archNames": [],
     "fallbackArch": null,
@@ -98,7 +98,7 @@
   },
   {
     "softwareId": 21,
-    "githubRepo": "BaiXiaoTao520/Zevi",
+    "githubRepo": "BaiXiaoTao520/Browsia",
     "assetFilter": "\\.apk$",
     "mode": "name",
     "archNames": [],

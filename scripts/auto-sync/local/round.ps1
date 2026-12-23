@@ -427,7 +427,7 @@ function Test-TransientNetworkFailureMessage {
     # 只用于把「有网时的偶发网络失败」归类为预期失败；认证、合并冲突等错误绝不误判。
     param([string]$Message)
     if ([string]::IsNullOrEmpty($Message)) { return $false }
-    return ($Message -match '(?i)unable to access|recv failure|connection was reset|connection refused|could not resolve host|timed out|timeout|请求超时|ssl(_| )?(read|write|connect)? ?error|network|fetch failed|UND_ERR|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|terminated|other side closed')
+    return ($Message -match '(?i)unable to access|recv failure|connection was reset|connection refused|could not resolve host|failed to connect|could not connect|timed out|timeout|命令超时|请求超时|ssl(_| )?(read|write|connect)? ?error|network|fetch failed|UND_ERR|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|terminated|other side closed')
 }
 
 function Get-SavedWifiProfileName {
