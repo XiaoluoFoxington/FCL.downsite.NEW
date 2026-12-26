@@ -1,0 +1,27 @@
+[
+  {
+    "arch": "all",
+    "url": "https://pan.huang1111.cn/f/oLnBTA/ZPCL-Launcher-2.0-all.apk",
+    "size": 361716642
+  },
+  {
+    "arch": "arm64-v8a",
+    "url": "https://pan.huang1111.cn/f/LGoySj/ZPCL-Launcher-2.0-arm64-v8a.apk",
+    "size": 188221940
+  },
+  {
+    "arch": "armeabi-v7a",
+    "url": "https://pan.huang1111.cn/f/K83GsZ/ZPCL-Launcher-2.0-armeabi-v7a.apk",
+    "size": 173907932
+  },
+  {
+    "arch": "x86",
+    "url": "https://pan.huang1111.cn/f/G7QOtz/ZPCL-Launcher-2.0-x86.apk",
+    "size": 162472504
+  },
+  {
+    "arch": "x86_64",
+    "url": "https://pan.huang1111.cn/f/nG9QFB/ZPCL-Launcher-2.0-x86_64.apk",
+    "size": 187839684
+  }
+]
