@@ -1,0 +1,27 @@
+[
+  {
+    "arch": "all",
+    "url": "https://pan.huang1111.cn/f/Y3eAUd/FCL-release-1.3.5.5-all.apk",
+    "size": 315220026
+  },
+  {
+    "arch": "arm64-v8a",
+    "url": "https://pan.huang1111.cn/f/V2ROUx/FCL-release-1.3.5.5-arm64-v8a.apk",
+    "size": 167232188
+  },
+  {
+    "arch": "armeabi-v7a",
+    "url": "https://pan.huang1111.cn/f/67xGI1/FCL-release-1.3.5.5-armeabi-v7a.apk",
+    "size": 160338170
+  },
+  {
+    "arch": "x86",
+    "url": "https://pan.huang1111.cn/f/az13C4/FCL-release-1.3.5.5-x86.apk",
+    "size": 162268011
+  },
+  {
+    "arch": "x86_64",
+    "url": "https://pan.huang1111.cn/f/XZ3Yuw/FCL-release-1.3.5.5-x86_64.apk",
+    "size": 172159750
+  }
+]
