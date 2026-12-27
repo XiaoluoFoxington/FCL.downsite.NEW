@@ -1,9 +1,14 @@
 [
   {
+    "name": "v1.13.12",
+    "nextUrl": "/data/down/16/auto/2026/12/27/v1.13.12.json",
+    "tag": "v1.13.12",
+    "default": true
+  },
+  {
     "name": "v1.13.11",
     "nextUrl": "/data/down/16/auto/2026/12/19/v1.13.11.json",
-    "tag": "v1.13.11",
-    "default": true
+    "tag": "v1.13.11"
   },
   {
     "name": "v1.13.10",
