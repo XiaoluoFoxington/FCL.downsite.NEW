@@ -126,7 +126,7 @@ const jaJP = {
       doNotClickBtn: '絶対に押すな',
     },
     footer: {
-      copyright: 'COPYRIGHT 2026 XIAOLUOFOXINGTON',
+      copyright: 'COPYRIGHT 2027 XIAOLUOFOXINGTON',
       icp: '新ICP备2024015133号-7',
     },
     timeUnits: {

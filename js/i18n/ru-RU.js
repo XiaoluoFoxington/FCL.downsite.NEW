@@ -126,7 +126,7 @@ const ruRU = {
       doNotClickBtn: 'Ни в коем случае не нажимайте',
     },
     footer: {
-      copyright: 'COPYRIGHT 2026 XIAOLUOFOXINGTON',
+      copyright: 'COPYRIGHT 2027 XIAOLUOFOXINGTON',
       icp: 'Регистрационный номер ICP 2024015133-7 (Синьцзян)',
     },
     timeUnits: {

@@ -126,7 +126,7 @@ const frFR = {
       doNotClickBtn: 'Ne cliquez surtout pas',
     },
     footer: {
-      copyright: 'COPYRIGHT 2026 XIAOLUOFOXINGTON',
+      copyright: 'COPYRIGHT 2027 XIAOLUOFOXINGTON',
       icp: "N° d'enregistrement ICP 2024015133-7 (Xinjiang)",
     },
     timeUnits: {
