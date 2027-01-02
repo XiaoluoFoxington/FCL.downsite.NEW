@@ -166,6 +166,13 @@
     "detailUrl": "/data/software/23/detail.json"
   },
   {
+    "id": 24,
+    "name": "Termux",
+    "icon": "/data/software/24/icon.svg",
+    "tagIds": [7, 6, 17],
+    "detailUrl": "/data/software/24/detail.json"
+  },
+  {
     "id": 114514,
     "name": "此 FCL 下载站",
     "icon": "/data/software/114514/fdn_icon.avif",

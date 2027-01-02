@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Termux 图标：官方自适应图标（黑色底 + 白色 ">_" 前景矢量）合成，纯矢量无栅格化 -->
+  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="#000000"/>
+  <g transform="translate(256 256) scale(7) translate(-54 -54)">
+    <path fill="#FFFFFF" d="M34,38 h6 l12,16 l-12,16 h-6 l12,-16 Z"/>
+    <path fill="#FFFFFF" d="M56,66 h18 v4 h-18 Z"/>
+  </g>
+</svg>

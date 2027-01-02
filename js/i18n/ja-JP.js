@@ -251,6 +251,7 @@ const jaJP = {
     'macOS': 'macOS',
     '编辑': 'エディタ',
     'Harness': 'Harness',
+    '终端': 'ターミナル',
   },
 
   // 回線名（data/mirror.json、回線idでアクセス）

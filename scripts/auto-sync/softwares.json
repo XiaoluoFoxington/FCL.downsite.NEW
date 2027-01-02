@@ -125,5 +125,16 @@
     "fallbackArch": "all",
     "includePrerelease": false,
     "guardMinutes": 10
+  },
+  {
+    "softwareId": 24,
+    "githubRepo": "termux/termux-app",
+    "assetFilter": "\\.apk$",
+    "mode": "name",
+    "archNames": [],
+    "fallbackArch": null,
+    "keepLatest": 3,
+    "includePrerelease": false,
+    "guardMinutes": 10
   }
 ]

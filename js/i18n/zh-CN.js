@@ -266,6 +266,7 @@ const zhCN = {
     'macOS': 'macOS',
     '编辑': '编辑',
     'Harness': 'Harness',
+    '终端': '终端',
   },
 
   // 线路名（data/mirror.json，按线路 id 寻址）

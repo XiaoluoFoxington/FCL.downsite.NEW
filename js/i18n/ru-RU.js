@@ -251,6 +251,7 @@ const ruRU = {
     'macOS': 'macOS',
     '编辑': 'Редакторы',
     'Harness': 'Harness',
+    '终端': 'Терминал',
   },
 
   // Названия зеркал (data/mirror.json, ключ — ID зеркала)

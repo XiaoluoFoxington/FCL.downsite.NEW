@@ -252,6 +252,7 @@ const esES = {
     'macOS': 'macOS',
     '编辑': 'Editores',
     'Harness': 'Harness',
+    '终端': 'Terminal',
   },
 
   // Nombres de líneas (data/mirror.json, por id de línea)

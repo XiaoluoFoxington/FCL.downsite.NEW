@@ -251,6 +251,7 @@ const enUS = {
     'macOS': 'macOS',
     '编辑': 'Editors',
     'Harness': 'Harness',
+    '终端': 'Terminal',
   },
 
   // Mirror names (data/mirror.json, keyed by mirror id)

@@ -251,6 +251,7 @@ const frFR = {
     'macOS': 'macOS',
     '编辑': 'Éditeurs',
     'Harness': 'Harness',
+    '终端': 'Terminal',
   },
 
   // Noms des miroirs (data/mirror.json, indexés par ID de miroir)
