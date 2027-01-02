@@ -7,6 +7,10 @@
     {
       "name": "Github",
       "href": "https://github.com/termux/termux-app"
+    },
+    {
+      "name": "F-Droid",
+      "href": "https://f-droid.org/packages/com.termux/"
     }
   ],
   "intro": [
