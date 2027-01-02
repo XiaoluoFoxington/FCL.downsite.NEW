@@ -173,6 +173,13 @@
     "detailUrl": "/data/software/24/detail.json"
   },
   {
+    "id": 25,
+    "name": "7-Zip",
+    "icon": "/data/software/25/icon.svg",
+    "tagIds": [6, 8, 9, 12],
+    "detailUrl": "/data/software/25/detail.json"
+  },
+  {
     "id": 114514,
     "name": "此 FCL 下载站",
     "icon": "/data/software/114514/fdn_icon.avif",

@@ -1,0 +1,28 @@
+[
+  {
+    "name": "7-Zip 26.07",
+    "nextUrl": "/data/down/25/auto/2026/12/30/26.07.json",
+    "tag": "26.07",
+    "default": true
+  },
+  {
+    "name": "7-Zip 26.06",
+    "nextUrl": "/data/down/25/auto/2026/11/7/26.06.json",
+    "tag": "26.06"
+  },
+  {
+    "name": "7-Zip 26.05",
+    "nextUrl": "/data/down/25/auto/2026/10/21/26.05.json",
+    "tag": "26.05"
+  },
+  {
+    "name": "7-Zip 26.04",
+    "nextUrl": "/data/down/25/auto/2026/10/6/26.04.json",
+    "tag": "26.04"
+  },
+  {
+    "name": "7-Zip 26.03",
+    "nextUrl": "/data/down/25/auto/2026/9/4/26.03.json",
+    "tag": "26.03"
+  }
+]

@@ -136,5 +136,15 @@
     "keepLatest": 3,
     "includePrerelease": false,
     "guardMinutes": 10
+  },
+  {
+    "softwareId": 25,
+    "githubRepo": "ip7z/7zip",
+    "mode": "name",
+    "archNames": [],
+    "fallbackArch": null,
+    "keepLatest": 5,
+    "includePrerelease": false,
+    "guardMinutes": 10
   }
 ]
